@@ -1,0 +1,53 @@
+# Environment & Secrets
+.env
+.env.local
+.env.*.local
+
+# OS & IDE
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.idea/
+*.iml
+.vscode/
+*.sublime-workspace
+
+# Logs
+*.log
+logs/
+
+# Frontend (Next.js / Node)
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+frontend/build/
+frontend/coverage/
+frontend/.turbo/
+frontend/next-env.d.ts
+
+# Backend (Java / Maven)
+backend/spring-api/target/
+backend/spring-api/.mvn/wrapper/maven-wrapper.jar
+*.class
+*.jar
+*.war
+*.ear
+
+# Analysis Engine (Python / FastAPI)
+analysis-engine/.venv/
+analysis-engine/venv/
+analysis-engine/__pycache__/
+**/__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.coverage
+htmlcov/
+*.egg-info/
+dist/
+build/
+
+# Temporary workspace artifacts
+tmp/
+*.tmp
