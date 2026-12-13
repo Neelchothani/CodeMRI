@@ -9,6 +9,7 @@ import {
   Info,
   Link2,
   Loader2,
+  Network,
   RefreshCw,
   ScanSearch,
 } from "lucide-react";
@@ -42,11 +43,19 @@ import { OverviewTab } from "@/components/intelligence/OverviewTab";
 import { CodeStructureTab } from "@/components/intelligence/CodeStructureTab";
 import { EvolutionTab } from "@/components/intelligence/EvolutionTab";
 import { CoChangeTab } from "@/components/intelligence/CoChangeTab";
+import { ArchitectureExplorer } from "@/components/architecture/ArchitectureExplorer";
 
-type AnalysisTabId = "overview" | "structure" | "evolution" | "cochanges" | "metadata";
+type AnalysisTabId =
+  | "overview"
+  | "architecture"
+  | "structure"
+  | "evolution"
+  | "cochanges"
+  | "metadata";
 
 const TABS: Array<{ id: AnalysisTabId; label: string; icon: React.ComponentType<{ className?: string }> }> = [
   { id: "overview", label: "Repository Overview", icon: BarChart3 },
+  { id: "architecture", label: "Architecture & Dependencies", icon: Network },
   { id: "structure", label: "Code Structure", icon: Code2 },
   { id: "evolution", label: "Repository Evolution", icon: GitCommitHorizontal },
   { id: "cochanges", label: "Historical Co-Change", icon: Link2 },
@@ -256,6 +265,9 @@ function RepositoryAnalysisContent() {
             </div>
 
             {activeTab === "overview" ? <OverviewTab summary={summary} /> : null}
+            {activeTab === "architecture" ? (
+              <ArchitectureExplorer repositoryId={selectedId} />
+            ) : null}
             {activeTab === "structure" ? (
               <CodeStructureTab repositoryId={selectedId} files={files} />
             ) : null}

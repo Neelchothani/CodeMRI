@@ -1,15 +1,24 @@
 import {
   AnalysisStatusResponse,
   ApiErrorResponse,
+  ArchitectureComponentDetailResponse,
+  ArchitectureComponentSummaryDto,
+  ArchitectureOverviewResponse,
   CoChangeResponse,
   CommitHistoryResponse,
   ContributorResponse,
+  DependencyGraphResponse,
+  DependencyListResponse,
+  DependencyMetricsResponse,
+  FileDependencyDetailsResponse,
+  FunctionCallsResponse,
   HealthResponse,
   RepositoryDetailsResponse,
   RepositoryStatusResponse,
   RepositorySummaryResponse,
   SourceFileStructureResponse,
   SourceFileSummaryResponse,
+  UnresolvedDependenciesResponse,
 } from "./types";
 
 export const API_BASE_URL =
@@ -171,5 +180,103 @@ export async function getCoChanges(
 ): Promise<CoChangeResponse[]> {
   return requestJson<CoChangeResponse[]>(
     `/repositories/${encodeURIComponent(id)}/co-changes?limit=${limit}`
+  );
+}
+
+export async function getArchitectureOverview(
+  id: string
+): Promise<ArchitectureOverviewResponse> {
+  return requestJson<ArchitectureOverviewResponse>(
+    `/repositories/${encodeURIComponent(id)}/architecture`
+  );
+}
+
+export async function getArchitectureComponents(
+  id: string
+): Promise<ArchitectureComponentSummaryDto[]> {
+  return requestJson<ArchitectureComponentSummaryDto[]>(
+    `/repositories/${encodeURIComponent(id)}/components`
+  );
+}
+
+export async function getArchitectureComponentDetails(
+  id: string,
+  componentId: string
+): Promise<ArchitectureComponentDetailResponse> {
+  return requestJson<ArchitectureComponentDetailResponse>(
+    `/repositories/${encodeURIComponent(id)}/components/${encodeURIComponent(componentId)}`
+  );
+}
+
+export async function getDependencies(
+  id: string,
+  params?: { language?: string; resolutionStatus?: string }
+): Promise<DependencyListResponse> {
+  const qs = new URLSearchParams();
+  if (params?.language && params.language !== "ALL") {
+    qs.set("language", params.language);
+  }
+  if (params?.resolutionStatus && params.resolutionStatus !== "ALL") {
+    qs.set("resolutionStatus", params.resolutionStatus);
+  }
+  const suffix = qs.toString() ? `?${qs.toString()}` : "";
+  return requestJson<DependencyListResponse>(
+    `/repositories/${encodeURIComponent(id)}/dependencies${suffix}`
+  );
+}
+
+export async function getDependencyGraph(
+  id: string,
+  params?: { language?: string; relationshipType?: string }
+): Promise<DependencyGraphResponse> {
+  const qs = new URLSearchParams();
+  if (params?.language && params.language !== "ALL") {
+    qs.set("language", params.language);
+  }
+  if (params?.relationshipType && params.relationshipType !== "ALL") {
+    qs.set("relationshipType", params.relationshipType);
+  }
+  const suffix = qs.toString() ? `?${qs.toString()}` : "";
+  return requestJson<DependencyGraphResponse>(
+    `/repositories/${encodeURIComponent(id)}/dependencies/graph${suffix}`
+  );
+}
+
+export async function getFileDependencies(
+  id: string,
+  fileId: string
+): Promise<FileDependencyDetailsResponse> {
+  return requestJson<FileDependencyDetailsResponse>(
+    `/repositories/${encodeURIComponent(id)}/files/${encodeURIComponent(fileId)}/dependencies`
+  );
+}
+
+export async function getFunctionCalls(
+  id: string,
+  resolutionStatus?: string
+): Promise<FunctionCallsResponse> {
+  const qs = new URLSearchParams();
+  if (resolutionStatus && resolutionStatus !== "ALL") {
+    qs.set("resolutionStatus", resolutionStatus);
+  }
+  const suffix = qs.toString() ? `?${qs.toString()}` : "";
+  return requestJson<FunctionCallsResponse>(
+    `/repositories/${encodeURIComponent(id)}/function-calls${suffix}`
+  );
+}
+
+export async function getDependencyMetrics(
+  id: string
+): Promise<DependencyMetricsResponse> {
+  return requestJson<DependencyMetricsResponse>(
+    `/repositories/${encodeURIComponent(id)}/dependency-metrics`
+  );
+}
+
+export async function getUnresolvedDependencies(
+  id: string
+): Promise<UnresolvedDependenciesResponse> {
+  return requestJson<UnresolvedDependenciesResponse>(
+    `/repositories/${encodeURIComponent(id)}/unresolved-dependencies`
   );
 }
