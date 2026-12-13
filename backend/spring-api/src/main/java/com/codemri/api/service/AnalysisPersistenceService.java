@@ -48,6 +48,7 @@ public class AnalysisPersistenceService {
     private final CommitRepository commitRepository;
     private final CommitFileRepository commitFileRepository;
     private final CoChangeRelationshipRepository coChangeRelationshipRepository;
+    private final Phase3PersistenceService phase3PersistenceService;
     private final ObjectMapper objectMapper;
 
     public AnalysisPersistenceService(
@@ -60,6 +61,7 @@ public class AnalysisPersistenceService {
             CommitRepository commitRepository,
             CommitFileRepository commitFileRepository,
             CoChangeRelationshipRepository coChangeRelationshipRepository,
+            Phase3PersistenceService phase3PersistenceService,
             ObjectMapper objectMapper
     ) {
         this.analysisRunRepository = analysisRunRepository;
@@ -71,6 +73,7 @@ public class AnalysisPersistenceService {
         this.commitRepository = commitRepository;
         this.commitFileRepository = commitFileRepository;
         this.coChangeRelationshipRepository = coChangeRelationshipRepository;
+        this.phase3PersistenceService = phase3PersistenceService;
         this.objectMapper = objectMapper;
     }
 
@@ -82,12 +85,16 @@ public class AnalysisPersistenceService {
     ) {
         AnalysisEngineResponse.ParsingResultPayload parsing = response.parsing();
         AnalysisEngineResponse.MiningResultPayload mining = response.mining();
+        AnalysisEngineResponse.DependencyResultPayload dependencies = response.dependencies();
+        AnalysisEngineResponse.ArchitectureResultPayload architecture = response.architecture();
 
         AnalysisRunEntity run = new AnalysisRunEntity();
         run.setRepositoryId(repositoryId);
         run.setStatus(response.status());
         run.setParserStatus(parsing != null ? parsing.status() : "NOT_IMPLEMENTED");
         run.setMiningStatus(mining != null ? mining.status() : "NOT_IMPLEMENTED");
+        run.setDependencyStatus(dependencies != null ? dependencies.status() : "NOT_IMPLEMENTED");
+        run.setArchitectureStatus(architecture != null ? architecture.status() : "NOT_IMPLEMENTED");
         run.setStartedAt(startedAt != null ? startedAt : Instant.now());
         run.setCompletedAt(Instant.now());
 
@@ -118,12 +125,31 @@ public class AnalysisPersistenceService {
             run.setTotalCoChangePairs(ms.totalCoChangePairs());
         }
 
+        if (dependencies != null && dependencies.summary() != null) {
+            AnalysisEngineResponse.DependencySummaryPayload ds = dependencies.summary();
+            run.setTotalInternalDependencies(ds.internalDependencies());
+            run.setTotalExternalDependencies(ds.externalDependencies());
+            run.setTotalUnresolvedDependencies(ds.unresolvedDependencies());
+            run.setTotalFunctionCalls(ds.totalFunctionCalls());
+            run.setTotalUnresolvedCalls(ds.unresolvedCalls());
+            run.setCircularDependencyCount(ds.circularDependencyCount());
+        }
+        if (architecture != null && architecture.components() != null) {
+            run.setTotalComponents(architecture.components().size());
+        }
+
         List<String> errors = new ArrayList<>();
         if (parsing != null && parsing.errorMessage() != null && !parsing.errorMessage().isBlank()) {
             errors.add("Parser: " + parsing.errorMessage());
         }
         if (mining != null && mining.errorMessage() != null && !mining.errorMessage().isBlank()) {
             errors.add("Mining: " + mining.errorMessage());
+        }
+        if (dependencies != null && dependencies.errorMessage() != null && !dependencies.errorMessage().isBlank()) {
+            errors.add("Dependencies: " + dependencies.errorMessage());
+        }
+        if (architecture != null && architecture.errorMessage() != null && !architecture.errorMessage().isBlank()) {
+            errors.add("Architecture: " + architecture.errorMessage());
         }
         if (!errors.isEmpty()) {
             run.setErrorMessage(String.join("; ", errors));
@@ -132,8 +158,9 @@ public class AnalysisPersistenceService {
         AnalysisRunEntity savedRun = analysisRunRepository.save(run);
         UUID runId = savedRun.getId();
 
+        Map<String, UUID> fileIdsByPath = new HashMap<>();
         if (parsing != null && parsing.files() != null && !parsing.files().isEmpty()) {
-            persistParsedFiles(repositoryId, runId, parsing.files());
+            fileIdsByPath = persistParsedFiles(repositoryId, runId, parsing.files());
         }
 
         if (mining != null) {
@@ -144,14 +171,23 @@ public class AnalysisPersistenceService {
             persistCoChanges(repositoryId, runId, mining.coChangeRelationships());
         }
 
+        phase3PersistenceService.persistPhase3Results(
+                repositoryId,
+                runId,
+                fileIdsByPath,
+                dependencies,
+                architecture
+        );
+
         return savedRun;
     }
 
-    private void persistParsedFiles(
+    private Map<String, UUID> persistParsedFiles(
             UUID repositoryId,
             UUID runId,
             List<AnalysisEngineResponse.ParsedFilePayload> files
     ) {
+        Map<String, UUID> fileIdsByPath = new HashMap<>();
         List<FileImportEntity> importBatch = new ArrayList<>();
         List<FileExportEntity> exportBatch = new ArrayList<>();
 
@@ -173,6 +209,7 @@ public class AnalysisPersistenceService {
 
             SourceFileEntity savedFile = sourceFileRepository.save(fileEntity);
             UUID fileId = savedFile.getId();
+            fileIdsByPath.put(savedFile.getFilePath(), fileId);
 
             if (filePayload.elements() != null && !filePayload.elements().isEmpty()) {
                 Map<String, UUID> elementIdsByKey = new HashMap<>();
@@ -233,6 +270,7 @@ public class AnalysisPersistenceService {
         if (!exportBatch.isEmpty()) {
             fileExportRepository.saveAll(exportBatch);
         }
+        return fileIdsByPath;
     }
 
     private Map<String, UUID> upsertContributors(

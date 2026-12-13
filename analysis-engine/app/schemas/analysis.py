@@ -181,8 +181,164 @@ class MiningResultDto(BaseModel):
     coChangeRelationships: list[CoChangeDto]
 
 
+class DependencyEdgeDto(BaseModel):
+    sourceFile: str
+    targetFile: Optional[str] = None
+    targetIdentifier: str
+    importedSymbol: str
+    rawStatement: str
+    language: str
+    dependencyType: str
+    resolutionStatus: Literal["INTERNAL", "EXTERNAL", "UNRESOLVED"]
+    confidence: float
+    evidence: str
+    lineNumber: int
+
+
+class UnresolvedDependencyDto(BaseModel):
+    sourceFile: str
+    sourceModule: str
+    importedSymbol: str
+    rawStatement: str
+    language: str
+    dependencyType: str
+    reason: str
+    lineNumber: int
+
+
+class FunctionCallDto(BaseModel):
+    callerFile: str
+    callerFunction: str
+    calleeFile: Optional[str] = None
+    calleeFunction: str
+    callType: str
+    resolutionStatus: Literal[
+        "RESOLVED_SAME_FILE", "RESOLVED_CROSS_FILE", "EXTERNAL", "UNRESOLVED"
+    ]
+    confidence: float
+    evidence: str
+    lineNumber: int
+    callCount: int
+
+
+class UnresolvedCallDto(BaseModel):
+    callerFile: str
+    callerFunction: str
+    calleeExpression: str
+    callType: str
+    reason: str
+    lineNumber: int
+
+
+class FileDependencyMetricsDto(BaseModel):
+    filePath: str
+    language: str
+    inDegree: int
+    outDegree: int
+    fanIn: int
+    fanOut: int
+    internalDependencyCount: int
+    externalDependencyCount: int
+    unresolvedDependencyCount: int
+    dependencyDepth: int
+    dependencyConcentration: float
+    structuralCentrality: float
+    sccId: int
+    isCircular: bool
+
+
+class DependencyGraphNodeDto(BaseModel):
+    id: str
+    label: str
+    nodeType: Literal["FILE", "EXTERNAL_PACKAGE"]
+    language: Optional[str] = None
+    componentName: Optional[str] = None
+    inDegree: int = 0
+    outDegree: int = 0
+    fanIn: int = 0
+    fanOut: int = 0
+    isCircular: bool = False
+
+
+class DependencyGraphEdgeDto(BaseModel):
+    id: str
+    source: str
+    target: str
+    relationshipType: Literal["IMPORT", "FUNCTION_CALL"]
+    resolutionStatus: str
+    language: Optional[str] = None
+    label: str
+    confidence: float
+
+
+class DependencyGraphDto(BaseModel):
+    nodes: list[DependencyGraphNodeDto]
+    edges: list[DependencyGraphEdgeDto]
+    stronglyConnectedComponents: list[list[str]]
+    circularDependencyGroups: list[list[str]]
+
+
+class DependencySummaryDto(BaseModel):
+    totalDependencies: int
+    internalDependencies: int
+    externalDependencies: int
+    unresolvedDependencies: int
+    totalFunctionCalls: int
+    resolvedSameFileCalls: int
+    resolvedCrossFileCalls: int
+    externalCalls: int
+    unresolvedCalls: int
+    circularDependencyCount: int
+
+
+class DependencyResultDto(BaseModel):
+    status: Literal["READY", "FAILED", "NOT_IMPLEMENTED"]
+    errorMessage: Optional[str] = None
+    summary: DependencySummaryDto
+    dependencyEdges: list[DependencyEdgeDto]
+    unresolvedDependencies: list[UnresolvedDependencyDto]
+    functionCalls: list[FunctionCallDto]
+    unresolvedCalls: list[UnresolvedCallDto]
+    fileMetrics: list[FileDependencyMetricsDto]
+    graph: DependencyGraphDto
+
+
+class ArchitectureModuleDto(BaseModel):
+    moduleName: str
+    files: list[str]
+
+
+class ArchitectureComponentDto(BaseModel):
+    componentName: str
+    componentType: str
+    confidence: float
+    supportingEvidence: list[str]
+    modules: list[ArchitectureModuleDto]
+    files: list[str]
+    dependsOnComponents: list[str]
+    dependedOnByComponents: list[str]
+    fanIn: int
+    fanOut: int
+    internalDependencyCount: int
+    externalDependencyCount: int
+    unresolvedDependencyCount: int
+    couplingBetweenComponents: int
+    structuralCentrality: float
+    isCircular: bool
+
+
+class ArchitectureResultDto(BaseModel):
+    status: Literal["READY", "FAILED", "NOT_IMPLEMENTED"]
+    errorMessage: Optional[str] = None
+    components: list[ArchitectureComponentDto]
+    fileToComponent: dict[str, str]
+    fileToModule: dict[str, str]
+    classificationCounts: dict[str, int]
+    circularComponentGroups: list[list[str]]
+
+
 class AnalysisResponse(BaseModel):
-    """Structured Phase 2 response containing ingestion, parsing, and mining outputs."""
+    """Structured Phase 3 response containing ingestion, parsing, mining, dependency, and architecture outputs."""
 
     repositoryId: str
     repositoryUrl: str
@@ -202,3 +358,5 @@ class AnalysisResponse(BaseModel):
     moduleStatuses: dict[str, Literal["READY", "FAILED", "PENDING", "NOT_IMPLEMENTED"]]
     parsing: Optional[ParsingResultDto] = None
     mining: Optional[MiningResultDto] = None
+    dependencies: Optional[DependencyResultDto] = None
+    architecture: Optional[ArchitectureResultDto] = None

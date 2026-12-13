@@ -9,8 +9,8 @@ class Settings(BaseSettings):
 
     app_name: str = "CodeMRI Analysis Engine"
     service_id: str = "codemri-analysis-engine"
-    version: str = "0.3.0"
-    pipeline_stage: str = "phase-2-intelligence"
+    version: str = "0.4.0"
+    pipeline_stage: str = "phase-3-dependencies-architecture"
 
     host: str = "0.0.0.0"
     port: int = 8000

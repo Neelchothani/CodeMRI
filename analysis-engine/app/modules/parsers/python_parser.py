@@ -5,6 +5,7 @@ import tree_sitter_python
 
 from app.modules.parsers.base import LanguageParserAdapter
 from app.modules.parsers.models import (
+    ExtractedCall,
     ExtractedCodeElement,
     ExtractedExport,
     ExtractedImport,
@@ -206,3 +207,60 @@ class PythonParserAdapter(LanguageParserAdapter):
                 line_number=line_no,
             )
         )
+
+    def extract_calls(
+        self,
+        *,
+        root: Node,
+        source: bytes,
+        elements: list[ExtractedCodeElement],
+    ) -> list[ExtractedCall]:
+        class_names = {
+            el.name for el in elements if el.element_type == "CLASS"
+        }
+        calls: list[ExtractedCall] = []
+        stack: list[Node] = [root]
+        while stack:
+            node = stack.pop()
+            if node.type == "call":
+                fn_node = node.child_by_field_name("function")
+                if fn_node is not None:
+                    line_no = node.start_point.row + 1
+                    caller_key, caller_qname = self.find_enclosing_caller(line_no, elements)
+                    expr = self.node_text(source, fn_node)
+                    if fn_node.type == "attribute":
+                        obj_node = fn_node.child_by_field_name("object")
+                        attr_node = fn_node.child_by_field_name("attribute")
+                        receiver = self.node_text(source, obj_node) or None
+                        callee = self.node_text(source, attr_node)
+                        if callee:
+                            calls.append(
+                                ExtractedCall(
+                                    caller_element_key=caller_key,
+                                    caller_qualified_name=caller_qname,
+                                    callee_expression=expr,
+                                    callee_name=callee,
+                                    receiver_name=receiver,
+                                    call_type="METHOD_CALL",
+                                    line_number=line_no,
+                                )
+                            )
+                    elif fn_node.type == "identifier":
+                        callee = self.node_text(source, fn_node)
+                        if callee:
+                            call_type = (
+                                "CONSTRUCTOR_CALL" if callee in class_names else "FUNCTION_CALL"
+                            )
+                            calls.append(
+                                ExtractedCall(
+                                    caller_element_key=caller_key,
+                                    caller_qualified_name=caller_qname,
+                                    callee_expression=expr,
+                                    callee_name=callee,
+                                    receiver_name=None,
+                                    call_type=call_type,
+                                    line_number=line_no,
+                                )
+                            )
+            stack.extend(reversed(node.children))
+        return calls

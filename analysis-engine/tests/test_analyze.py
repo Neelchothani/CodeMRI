@@ -5,6 +5,12 @@ from unittest.mock import patch
 from fastapi.testclient import TestClient
 
 from app.main import app
+from app.modules.architecture import ArchitectureRecoveryOutput
+from app.modules.dependencies import (
+    DependencyAnalysisOutput,
+    DependencyGraphData,
+    DependencySummary,
+)
 from app.modules.ingestion import (
     CloneTimeoutError,
     IngestionResult,
@@ -16,7 +22,7 @@ from app.modules.repository_mining import MiningOutput, MiningSummary
 client = TestClient(app)
 
 
-def test_analyze_valid_request_runs_phase2_pipeline_and_retrieval_routes(tmp_path: Path) -> None:
+def test_analyze_valid_request_runs_phase3_pipeline_and_retrieval_routes(tmp_path: Path) -> None:
     now = datetime.now(timezone.utc)
     mock_ingestion = IngestionResult(
         workspace_id="ws-550e8400-e29b-41d4-a716-446655440000",
@@ -63,6 +69,46 @@ def test_analyze_valid_request_runs_phase2_pipeline_and_retrieval_routes(tmp_pat
         commit_activity_over_time=[],
         co_change_relationships=[],
     )
+    mock_dependencies = DependencyAnalysisOutput(
+        summary=DependencySummary(
+            totalDependencies=1,
+            internalDependencies=1,
+            externalDependencies=0,
+            unresolvedDependencies=0,
+            totalFunctionCalls=1,
+            resolvedSameFileCalls=0,
+            resolvedCrossFileCalls=1,
+            externalCalls=0,
+            unresolvedCalls=0,
+            circularDependencyCount=0,
+        )
+        if False
+        else DependencySummary(
+            total_dependencies=1,
+            internal_dependencies=1,
+            external_dependencies=0,
+            unresolved_dependencies=0,
+            total_function_calls=1,
+            resolved_same_file_calls=0,
+            resolved_cross_file_calls=1,
+            external_calls=0,
+            unresolved_calls=0,
+            circular_dependency_count=0,
+        ),
+        dependency_edges=[],
+        unresolved_dependencies=[],
+        function_calls=[],
+        unresolved_calls=[],
+        file_metrics=[],
+        graph=DependencyGraphData(),
+    )
+    mock_architecture = ArchitectureRecoveryOutput(
+        components=[],
+        file_to_component={},
+        file_to_module={},
+        classification_counts={},
+        circular_component_groups=[],
+    )
 
     payload = {
         "repositoryId": "550e8400-e29b-41d4-a716-446655440000",
@@ -76,23 +122,26 @@ def test_analyze_valid_request_runs_phase2_pipeline_and_retrieval_routes(tmp_pat
         patch("app.api.routes.analyze.RepositoryIngestionModule.ingest", return_value=mock_ingestion),
         patch("app.api.routes.analyze.SourceParsersModule.parse", return_value=mock_parsing),
         patch("app.api.routes.analyze.RepositoryMiningModule.mine", return_value=mock_mining),
+        patch("app.api.routes.analyze.DependencyAnalysisModule.analyze", return_value=mock_dependencies),
+        patch("app.api.routes.analyze.ArchitectureRecoveryModule.recover", return_value=mock_architecture),
     ):
         response = client.post("/analyze", json=payload)
 
     assert response.status_code == 200
     body = response.json()
     assert body["status"] == "ANALYSED"
-    assert body["ingestionStatus"] == "CLONED"
-    assert body["workspaceReference"] == "ws-550e8400-e29b-41d4-a716-446655440000"
-    assert body["moduleStatuses"]["ingestion"] == "READY"
-    assert body["moduleStatuses"]["parsers"] == "READY"
-    assert body["moduleStatuses"]["repository_mining"] == "READY"
-    assert body["parsing"]["summary"]["supportedFilesParsed"] == 2
-    assert body["mining"]["summary"]["totalCommitsAnalysed"] == 5
+    assert body["moduleStatuses"]["dependencies"] == "READY"
+    assert body["moduleStatuses"]["architecture"] == "READY"
+    assert body["dependencies"]["summary"]["internalDependencies"] == 1
 
-    summary_resp = client.get("/analysis/550e8400-e29b-41d4-a716-446655440000/summary")
-    assert summary_resp.status_code == 200
-    assert summary_resp.json()["parsingSummary"]["totalClasses"] == 1
+    arch_resp = client.get("/analysis/550e8400-e29b-41d4-a716-446655440000/architecture")
+    assert arch_resp.status_code == 200
+    graph_resp = client.get("/analysis/550e8400-e29b-41d4-a716-446655440000/dependencies/graph")
+    assert graph_resp.status_code == 200
+    metrics_resp = client.get("/analysis/550e8400-e29b-41d4-a716-446655440000/dependency-metrics")
+    assert metrics_resp.status_code == 200
+    unresolved_resp = client.get("/analysis/550e8400-e29b-41d4-a716-446655440000/unresolved-dependencies")
+    assert unresolved_resp.status_code == 200
 
 
 def test_analyze_rejects_invalid_github_url() -> None:

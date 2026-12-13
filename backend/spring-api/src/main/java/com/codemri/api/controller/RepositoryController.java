@@ -1,9 +1,17 @@
 package com.codemri.api.controller;
 
 import com.codemri.api.dto.AnalysisStatusResponse;
+import com.codemri.api.dto.ArchitectureComponentDetailResponse;
+import com.codemri.api.dto.ArchitectureComponentSummaryDto;
+import com.codemri.api.dto.ArchitectureOverviewResponse;
 import com.codemri.api.dto.CoChangeResponse;
 import com.codemri.api.dto.CommitHistoryResponse;
 import com.codemri.api.dto.ContributorResponse;
+import com.codemri.api.dto.DependencyGraphResponse;
+import com.codemri.api.dto.DependencyListResponse;
+import com.codemri.api.dto.DependencyMetricsResponse;
+import com.codemri.api.dto.FileDependencyDetailsResponse;
+import com.codemri.api.dto.FunctionCallsResponse;
 import com.codemri.api.dto.ReanalyzeRequest;
 import com.codemri.api.dto.RepositoryDetailsResponse;
 import com.codemri.api.dto.RepositoryStatusResponse;
@@ -11,6 +19,8 @@ import com.codemri.api.dto.RepositorySubmissionRequest;
 import com.codemri.api.dto.RepositorySummaryResponse;
 import com.codemri.api.dto.SourceFileStructureResponse;
 import com.codemri.api.dto.SourceFileSummaryResponse;
+import com.codemri.api.dto.UnresolvedDependenciesResponse;
+import com.codemri.api.service.ArchitectureDependencyService;
 import com.codemri.api.service.RepositoryIntelligenceService;
 import com.codemri.api.service.RepositoryService;
 import jakarta.validation.Valid;
@@ -33,13 +43,16 @@ public class RepositoryController {
 
     private final RepositoryService repositoryService;
     private final RepositoryIntelligenceService intelligenceService;
+    private final ArchitectureDependencyService architectureDependencyService;
 
     public RepositoryController(
             RepositoryService repositoryService,
-            RepositoryIntelligenceService intelligenceService
+            RepositoryIntelligenceService intelligenceService,
+            ArchitectureDependencyService architectureDependencyService
     ) {
         this.repositoryService = repositoryService;
         this.intelligenceService = intelligenceService;
+        this.architectureDependencyService = architectureDependencyService;
     }
 
     @PostMapping
@@ -119,5 +132,67 @@ public class RepositoryController {
             @RequestParam(defaultValue = "50") int limit
     ) {
         return ResponseEntity.ok(intelligenceService.getCoChanges(id, limit));
+    }
+
+    @GetMapping("/{id}/architecture")
+    public ResponseEntity<ArchitectureOverviewResponse> getArchitectureOverview(@PathVariable UUID id) {
+        return ResponseEntity.ok(architectureDependencyService.getArchitectureOverview(id));
+    }
+
+    @GetMapping("/{id}/components")
+    public ResponseEntity<List<ArchitectureComponentSummaryDto>> listComponents(@PathVariable UUID id) {
+        return ResponseEntity.ok(architectureDependencyService.listComponents(id));
+    }
+
+    @GetMapping("/{id}/components/{componentId}")
+    public ResponseEntity<ArchitectureComponentDetailResponse> getComponentDetails(
+            @PathVariable UUID id,
+            @PathVariable UUID componentId
+    ) {
+        return ResponseEntity.ok(architectureDependencyService.getComponentDetails(id, componentId));
+    }
+
+    @GetMapping("/{id}/dependencies")
+    public ResponseEntity<DependencyListResponse> getDependencies(
+            @PathVariable UUID id,
+            @RequestParam(required = false) String language,
+            @RequestParam(required = false) String resolutionStatus
+    ) {
+        return ResponseEntity.ok(architectureDependencyService.getDependencies(id, language, resolutionStatus));
+    }
+
+    @GetMapping("/{id}/dependencies/graph")
+    public ResponseEntity<DependencyGraphResponse> getDependencyGraph(
+            @PathVariable UUID id,
+            @RequestParam(required = false) String language,
+            @RequestParam(required = false) String relationshipType
+    ) {
+        return ResponseEntity.ok(architectureDependencyService.getDependencyGraph(id, language, relationshipType));
+    }
+
+    @GetMapping("/{id}/files/{fileId}/dependencies")
+    public ResponseEntity<FileDependencyDetailsResponse> getFileDependencies(
+            @PathVariable UUID id,
+            @PathVariable UUID fileId
+    ) {
+        return ResponseEntity.ok(architectureDependencyService.getFileDependencies(id, fileId));
+    }
+
+    @GetMapping("/{id}/function-calls")
+    public ResponseEntity<FunctionCallsResponse> getFunctionCalls(
+            @PathVariable UUID id,
+            @RequestParam(required = false) String resolutionStatus
+    ) {
+        return ResponseEntity.ok(architectureDependencyService.getFunctionCalls(id, resolutionStatus));
+    }
+
+    @GetMapping("/{id}/dependency-metrics")
+    public ResponseEntity<DependencyMetricsResponse> getDependencyMetrics(@PathVariable UUID id) {
+        return ResponseEntity.ok(architectureDependencyService.getDependencyMetrics(id));
+    }
+
+    @GetMapping("/{id}/unresolved-dependencies")
+    public ResponseEntity<UnresolvedDependenciesResponse> getUnresolvedDependencies(@PathVariable UUID id) {
+        return ResponseEntity.ok(architectureDependencyService.getUnresolvedDependencies(id));
     }
 }

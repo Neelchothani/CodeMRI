@@ -5,6 +5,7 @@ import tree_sitter_javascript
 
 from app.modules.parsers.base import LanguageParserAdapter
 from app.modules.parsers.models import (
+    ExtractedCall,
     ExtractedCodeElement,
     ExtractedExport,
     ExtractedImport,
@@ -398,6 +399,82 @@ class EcmaScriptParserBase(LanguageParserAdapter):
                     line_number=line_no,
                 )
             )
+
+    def extract_calls(
+        self,
+        *,
+        root: Node,
+        source: bytes,
+        elements: list[ExtractedCodeElement],
+    ) -> list[ExtractedCall]:
+        calls: list[ExtractedCall] = []
+        stack: list[Node] = [root]
+        while stack:
+            node = stack.pop()
+            if node.type == "new_expression":
+                ctor = node.child_by_field_name("constructor")
+                if ctor is not None:
+                    line_no = node.start_point.row + 1
+                    caller_key, caller_qname = self.find_enclosing_caller(line_no, elements)
+                    expr = self.node_text(source, ctor)
+                    receiver, callee = self._split_member_expr(ctor, source)
+                    if callee:
+                        calls.append(
+                            ExtractedCall(
+                                caller_element_key=caller_key,
+                                caller_qualified_name=caller_qname,
+                                callee_expression=expr,
+                                callee_name=callee,
+                                receiver_name=receiver,
+                                call_type="CONSTRUCTOR_CALL",
+                                line_number=line_no,
+                            )
+                        )
+            elif node.type == "call_expression":
+                fn_node = node.child_by_field_name("function")
+                if fn_node is not None:
+                    line_no = node.start_point.row + 1
+                    caller_key, caller_qname = self.find_enclosing_caller(line_no, elements)
+                    expr = self.node_text(source, fn_node)
+                    if fn_node.type == "member_expression":
+                        receiver, callee = self._split_member_expr(fn_node, source)
+                        if callee:
+                            calls.append(
+                                ExtractedCall(
+                                    caller_element_key=caller_key,
+                                    caller_qualified_name=caller_qname,
+                                    callee_expression=expr,
+                                    callee_name=callee,
+                                    receiver_name=receiver,
+                                    call_type="METHOD_CALL",
+                                    line_number=line_no,
+                                )
+                            )
+                    elif fn_node.type == "identifier":
+                        callee = self.node_text(source, fn_node)
+                        if callee and callee != "require":
+                            calls.append(
+                                ExtractedCall(
+                                    caller_element_key=caller_key,
+                                    caller_qualified_name=caller_qname,
+                                    callee_expression=expr,
+                                    callee_name=callee,
+                                    receiver_name=None,
+                                    call_type="FUNCTION_CALL",
+                                    line_number=line_no,
+                                )
+                            )
+            stack.extend(reversed(node.children))
+        return calls
+
+    def _split_member_expr(
+        self, node: Node, source: bytes
+    ) -> tuple[Optional[str], str]:
+        if node.type == "member_expression":
+            obj = self.node_text(source, node.child_by_field_name("object")) or None
+            prop = self.node_text(source, node.child_by_field_name("property"))
+            return obj, prop
+        return None, self.node_text(source, node)
 
 
 class JavaScriptParserAdapter(EcmaScriptParserBase):

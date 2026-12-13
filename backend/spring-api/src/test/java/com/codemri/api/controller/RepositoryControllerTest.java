@@ -162,7 +162,9 @@ class RepositoryControllerTest {
                         List.of("dependencies", "architecture"),
                         Map.of("ingestion", "READY", "parsers", "READY", "repository_mining", "READY"),
                         parsingPayload,
-                        miningPayload
+                        miningPayload,
+                        null,
+                        null
                 ))
         );
 
@@ -328,5 +330,290 @@ class RepositoryControllerTest {
                                 """))
                 .andExpect(status().isServiceUnavailable())
                 .andExpect(jsonPath("$.status").value(503));
+    }
+
+    @Test
+    void submitRepositoryPersistsAndExposesPhase3DependencyAndArchitectureIntelligence() throws Exception {
+        Instant t1 = Instant.now().minusSeconds(60);
+        when(gitHubApiClient.fetchRepositoryMetadata("acme", "service-demo"))
+                .thenReturn(new GitHubRepositoryMetadata(
+                        "acme",
+                        "service-demo",
+                        "https://github.com/acme/service-demo",
+                        "Service Demo",
+                        "main",
+                        "Python",
+                        10, 2, 1, 500L,
+                        Instant.parse("2025-01-01T00:00:00Z"),
+                        t1
+                ));
+
+        AnalysisEngineResponse firstRunResponse = buildPhase3Response(
+                t1,
+                "src/controllers/api.py",
+                "src/services/user_service.py",
+                "fastapi",
+                "missing.helper",
+                "fetch_user",
+                "controllers",
+                "Controller"
+        );
+        when(analysisEngineClient.triggerIngestion(any()))
+                .thenReturn(AnalysisEngineCallResult.success(firstRunResponse));
+
+        MvcResult createdResult = mockMvc.perform(post("/api/repositories")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"repositoryUrl\": \"https://github.com/acme/service-demo\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("ANALYSED"))
+                .andReturn();
+
+        String repoId = objectMapper.readTree(createdResult.getResponse().getContentAsString()).get("id").asText();
+
+        mockMvc.perform(get("/api/repositories/" + repoId + "/analysis-status"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.dependencyStatus").value("READY"))
+                .andExpect(jsonPath("$.architectureStatus").value("READY"));
+
+        MvcResult archRes = mockMvc.perform(get("/api/repositories/" + repoId + "/architecture"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalComponents").value(2))
+                .andExpect(jsonPath("$.internalDependencyCount").value(1))
+                .andExpect(jsonPath("$.externalDependencyCount").value(1))
+                .andExpect(jsonPath("$.unresolvedDependencyCount").value(1))
+                .andExpect(jsonPath("$.classificationCounts.Controller").value(1))
+                .andExpect(jsonPath("$.classificationCounts.Service").value(1))
+                .andReturn();
+
+        String firstComponentId = objectMapper.readTree(archRes.getResponse().getContentAsString())
+                .get("components").get(0).get("id").asText();
+
+        mockMvc.perform(get("/api/repositories/" + repoId + "/components"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2));
+
+        mockMvc.perform(get("/api/repositories/" + repoId + "/components/" + firstComponentId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.supportingEvidence.length()").value(1))
+                .andExpect(jsonPath("$.files.length()").value(1));
+
+        mockMvc.perform(get("/api/repositories/" + repoId + "/dependencies?language=Python"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalCount").value(2))
+                .andExpect(jsonPath("$.internalCount").value(1))
+                .andExpect(jsonPath("$.externalCount").value(1));
+
+        mockMvc.perform(get("/api/repositories/" + repoId + "/dependencies/graph?relationshipType=FUNCTION_CALL"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.edges.length()").value(1))
+                .andExpect(jsonPath("$.edges[0].relationshipType").value("FUNCTION_CALL"));
+
+        MvcResult filesRes = mockMvc.perform(get("/api/repositories/" + repoId + "/files"))
+                .andExpect(status().isOk())
+                .andReturn();
+        String controllerFileId = objectMapper.readTree(filesRes.getResponse().getContentAsString()).get(0).get("id").asText();
+
+        mockMvc.perform(get("/api/repositories/" + repoId + "/files/" + controllerFileId + "/dependencies"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.outgoingDependencies.length()").value(2))
+                .andExpect(jsonPath("$.outgoingFunctionCalls.length()").value(1))
+                .andExpect(jsonPath("$.unresolvedDependencies.length()").value(1))
+                .andExpect(jsonPath("$.metrics.fanOut").value(1));
+
+        mockMvc.perform(get("/api/repositories/" + repoId + "/function-calls"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.resolvedCrossFileCount").value(1))
+                .andExpect(jsonPath("$.totalUnresolved").value(1));
+
+        mockMvc.perform(get("/api/repositories/" + repoId + "/dependency-metrics"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.fileMetrics.length()").value(2))
+                .andExpect(jsonPath("$.circularFileCount").value(2));
+
+        mockMvc.perform(get("/api/repositories/" + repoId + "/unresolved-dependencies"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.unresolvedImportCount").value(1))
+                .andExpect(jsonPath("$.unresolvedCallCount").value(1));
+
+        // Re-analysis run isolation: verify run 2 replaces what the endpoints serve for this repository
+        Instant t2 = t1.plusSeconds(30);
+        AnalysisEngineResponse secondRunResponse = buildPhase3Response(
+                t2,
+                "src/routes/v2_api.py",
+                "src/services/v2_service.py",
+                "pydantic",
+                "missing.v2",
+                "fetch_v2",
+                "routes",
+                "Presentation"
+        );
+        when(analysisEngineClient.triggerIngestion(any()))
+                .thenReturn(AnalysisEngineCallResult.success(secondRunResponse));
+
+        mockMvc.perform(post("/api/repositories/" + repoId + "/analyze")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"historyDepth\": 50}"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/repositories/" + repoId + "/dependencies?resolutionStatus=INTERNAL"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalCount").value(1))
+                .andExpect(jsonPath("$.edges[0].sourceFilePath").value("src/routes/v2_api.py"));
+
+        mockMvc.perform(get("/api/repositories/" + repoId + "/architecture"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.classificationCounts.Presentation").value(1))
+                .andExpect(jsonPath("$.classificationCounts.Controller").doesNotExist());
+
+        // Missing repository 404 check
+        mockMvc.perform(get("/api/repositories/00000000-0000-0000-0000-000000000000/architecture"))
+                .andExpect(status().isNotFound());
+    }
+
+    private AnalysisEngineResponse buildPhase3Response(
+            Instant timestamp,
+            String firstFile,
+            String secondFile,
+            String externalPkg,
+            String unresolvedMod,
+            String calleeFn,
+            String firstCompName,
+            String firstCompType
+    ) {
+        AnalysisEngineResponse.ParsingResultPayload parsing = new AnalysisEngineResponse.ParsingResultPayload(
+                "READY",
+                null,
+                new AnalysisEngineResponse.ParsingSummaryPayload(
+                        2, 2, 0, 0, 0,
+                        80, 10, 0, 2, 3, 0,
+                        Map.of("Python", 2),
+                        Map.of()
+                ),
+                List.of(
+                        new AnalysisEngineResponse.ParsedFilePayload(
+                                firstFile, "Python", 40, 35, 5, 1, 0, 2, 0, false, null,
+                                List.of(new AnalysisEngineResponse.CodeElementPayload(
+                                        "FUNCTION:handle@5#0", null, "FUNCTION", "handle", "handle", 5, 25, true
+                                )),
+                                List.of(),
+                                List.of()
+                        ),
+                        new AnalysisEngineResponse.ParsedFilePayload(
+                                secondFile, "Python", 40, 35, 5, 1, 0, 1, 0, false, null,
+                                List.of(new AnalysisEngineResponse.CodeElementPayload(
+                                        "FUNCTION:" + calleeFn + "@5#0", null, "FUNCTION", calleeFn, calleeFn, 5, 25, true
+                                )),
+                                List.of(),
+                                List.of()
+                        )
+                )
+        );
+
+        AnalysisEngineResponse.MiningResultPayload mining = new AnalysisEngineResponse.MiningResultPayload(
+                "READY", null,
+                new AnalysisEngineResponse.MiningSummaryPayload(1, 1, 0, 100, false, null),
+                List.of(), List.of(), List.of(), List.of(), List.of()
+        );
+
+        AnalysisEngineResponse.DependencyResultPayload dependencies = new AnalysisEngineResponse.DependencyResultPayload(
+                "READY",
+                null,
+                new AnalysisEngineResponse.DependencySummaryPayload(3, 1, 1, 1, 2, 0, 1, 0, 1, 1),
+                List.of(
+                        new AnalysisEngineResponse.DependencyEdgePayload(
+                                firstFile, secondFile, secondFile, calleeFn,
+                                "from ..services import " + calleeFn, "Python", "IMPORT", "INTERNAL",
+                                0.95, "Resolved relative Python import", 1
+                        ),
+                        new AnalysisEngineResponse.DependencyEdgePayload(
+                                firstFile, null, externalPkg, externalPkg,
+                                "import " + externalPkg, "Python", "IMPORT", "EXTERNAL",
+                                0.9, "External third-party package", 2
+                        )
+                ),
+                List.of(
+                        new AnalysisEngineResponse.UnresolvedDependencyPayload(
+                                firstFile, unresolvedMod, "", "import " + unresolvedMod,
+                                "Python", "IMPORT", "Target module not found in repository", 3
+                        )
+                ),
+                List.of(
+                        new AnalysisEngineResponse.FunctionCallPayload(
+                                firstFile, "handle", secondFile, calleeFn,
+                                "FUNCTION", "RESOLVED_CROSS_FILE", 0.9, "Imported symbol match", 10, 1
+                        )
+                ),
+                List.of(
+                        new AnalysisEngineResponse.UnresolvedCallPayload(
+                                secondFile, calleeFn, "dynamic_dispatch()", "FUNCTION",
+                                "Callee symbol not resolved", 15
+                        )
+                ),
+                List.of(
+                        new AnalysisEngineResponse.FileDependencyMetricsPayload(
+                                firstFile, "Python", 0, 2, 1, 1, 1, 1, 1, 1, 0.5, 0.65, 1, true
+                        ),
+                        new AnalysisEngineResponse.FileDependencyMetricsPayload(
+                                secondFile, "Python", 1, 0, 1, 1, 0, 0, 0, 0, 1.0, 0.5, 1, true
+                        )
+                ),
+                new AnalysisEngineResponse.DependencyGraphPayload(
+                        List.of(), List.of(),
+                        List.of(List.of(firstFile, secondFile)),
+                        List.of(List.of(firstFile, secondFile))
+                )
+        );
+
+        AnalysisEngineResponse.ArchitectureResultPayload architecture = new AnalysisEngineResponse.ArchitectureResultPayload(
+                "READY",
+                null,
+                List.of(
+                        new AnalysisEngineResponse.ArchitectureComponentPayload(
+                                firstCompName, firstCompType, 0.85,
+                                List.of("Directory and symbol naming match " + firstCompType.toLowerCase()),
+                                List.of(new AnalysisEngineResponse.ArchitectureModulePayload(firstCompName, List.of(firstFile))),
+                                List.of(firstFile),
+                                List.of("services"),
+                                List.of(),
+                                0, 1, 1, 1, 1, 1, 0.7, false
+                        ),
+                        new AnalysisEngineResponse.ArchitectureComponentPayload(
+                                "services", "Service", 0.88,
+                                List.of("Directory naming and business logic pattern match Service"),
+                                List.of(new AnalysisEngineResponse.ArchitectureModulePayload("services", List.of(secondFile))),
+                                List.of(secondFile),
+                                List.of(),
+                                List.of(firstCompName),
+                                1, 0, 0, 0, 0, 1, 0.6, false
+                        )
+                ),
+                Map.of(firstFile, firstCompName, secondFile, "services"),
+                Map.of(firstFile, firstCompName, secondFile, "services"),
+                Map.of(firstCompType, 1, "Service", 1),
+                List.of()
+        );
+
+        return new AnalysisEngineResponse(
+                "id-placeholder",
+                "https://github.com/acme/service-demo",
+                "acme",
+                "service-demo",
+                "ANALYSED",
+                "phase-3-dependencies-architecture",
+                "CLONED",
+                "ws-phase3",
+                "def1234567890",
+                2,
+                timestamp,
+                timestamp,
+                "Analysis complete.",
+                List.of("ingestion", "parsers", "repository_mining", "dependencies", "architecture"),
+                List.of("technical_debt", "evolution", "prediction"),
+                Map.of("dependencies", "READY", "architecture", "READY"),
+                parsing,
+                mining,
+                dependencies,
+                architecture
+        );
     }
 }

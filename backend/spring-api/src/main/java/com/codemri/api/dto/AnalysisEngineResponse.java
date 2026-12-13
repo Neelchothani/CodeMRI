@@ -25,7 +25,9 @@ public record AnalysisEngineResponse(
         List<String> pendingModules,
         Map<String, String> moduleStatuses,
         ParsingResultPayload parsing,
-        MiningResultPayload mining
+        MiningResultPayload mining,
+        DependencyResultPayload dependencies,
+        ArchitectureResultPayload architecture
 ) {
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record ParsingResultPayload(
@@ -187,6 +189,186 @@ public record AnalysisEngineResponse(
             int coChangeCount,
             Instant firstSeenAt,
             Instant lastSeenAt
+    ) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record DependencyResultPayload(
+            String status,
+            String errorMessage,
+            DependencySummaryPayload summary,
+            List<DependencyEdgePayload> dependencyEdges,
+            List<UnresolvedDependencyPayload> unresolvedDependencies,
+            List<FunctionCallPayload> functionCalls,
+            List<UnresolvedCallPayload> unresolvedCalls,
+            List<FileDependencyMetricsPayload> fileMetrics,
+            DependencyGraphPayload graph
+    ) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record DependencySummaryPayload(
+            int totalDependencies,
+            int internalDependencies,
+            int externalDependencies,
+            int unresolvedDependencies,
+            int totalFunctionCalls,
+            int resolvedSameFileCalls,
+            int resolvedCrossFileCalls,
+            int externalCalls,
+            int unresolvedCalls,
+            int circularDependencyCount
+    ) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record DependencyEdgePayload(
+            String sourceFile,
+            String targetFile,
+            String targetIdentifier,
+            String importedSymbol,
+            String rawStatement,
+            String language,
+            String dependencyType,
+            String resolutionStatus,
+            double confidence,
+            String evidence,
+            int lineNumber
+    ) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record UnresolvedDependencyPayload(
+            String sourceFile,
+            String sourceModule,
+            String importedSymbol,
+            String rawStatement,
+            String language,
+            String dependencyType,
+            String reason,
+            int lineNumber
+    ) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record FunctionCallPayload(
+            String callerFile,
+            String callerFunction,
+            String calleeFile,
+            String calleeFunction,
+            String callType,
+            String resolutionStatus,
+            double confidence,
+            String evidence,
+            int lineNumber,
+            int callCount
+    ) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record UnresolvedCallPayload(
+            String callerFile,
+            String callerFunction,
+            String calleeExpression,
+            String callType,
+            String reason,
+            int lineNumber
+    ) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record FileDependencyMetricsPayload(
+            String filePath,
+            String language,
+            int inDegree,
+            int outDegree,
+            int fanIn,
+            int fanOut,
+            int internalDependencyCount,
+            int externalDependencyCount,
+            int unresolvedDependencyCount,
+            int dependencyDepth,
+            double dependencyConcentration,
+            double structuralCentrality,
+            int sccId,
+            boolean isCircular
+    ) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record DependencyGraphPayload(
+            List<DependencyGraphNodePayload> nodes,
+            List<DependencyGraphEdgePayload> edges,
+            List<List<String>> stronglyConnectedComponents,
+            List<List<String>> circularDependencyGroups
+    ) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record DependencyGraphNodePayload(
+            String id,
+            String label,
+            String nodeType,
+            String language,
+            String componentName,
+            int inDegree,
+            int outDegree,
+            int fanIn,
+            int fanOut,
+            boolean isCircular
+    ) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record DependencyGraphEdgePayload(
+            String id,
+            String source,
+            String target,
+            String relationshipType,
+            String resolutionStatus,
+            String language,
+            String label,
+            double confidence
+    ) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record ArchitectureResultPayload(
+            String status,
+            String errorMessage,
+            List<ArchitectureComponentPayload> components,
+            Map<String, String> fileToComponent,
+            Map<String, String> fileToModule,
+            Map<String, Integer> classificationCounts,
+            List<List<String>> circularComponentGroups
+    ) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record ArchitectureComponentPayload(
+            String componentName,
+            String componentType,
+            double confidence,
+            List<String> supportingEvidence,
+            List<ArchitectureModulePayload> modules,
+            List<String> files,
+            List<String> dependsOnComponents,
+            List<String> dependedOnByComponents,
+            int fanIn,
+            int fanOut,
+            int internalDependencyCount,
+            int externalDependencyCount,
+            int unresolvedDependencyCount,
+            int couplingBetweenComponents,
+            double structuralCentrality,
+            boolean isCircular
+    ) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record ArchitectureModulePayload(
+            String moduleName,
+            List<String> files
     ) {
     }
 }

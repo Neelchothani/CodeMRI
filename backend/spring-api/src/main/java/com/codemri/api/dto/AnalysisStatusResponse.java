@@ -14,6 +14,8 @@ public record AnalysisStatusResponse(
         String runStatus,
         String parserStatus,
         String miningStatus,
+        String dependencyStatus,
+        String architectureStatus,
         Integer historyDepthRequested,
         boolean shallowHistory,
         String historyNote,

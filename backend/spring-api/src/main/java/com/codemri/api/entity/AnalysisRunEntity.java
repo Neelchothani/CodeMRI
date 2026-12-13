@@ -30,6 +30,12 @@ public class AnalysisRunEntity {
     @Column(name = "mining_status", nullable = false, length = 64)
     private String miningStatus;
 
+    @Column(name = "dependency_status", nullable = false, length = 64)
+    private String dependencyStatus = "NOT_IMPLEMENTED";
+
+    @Column(name = "architecture_status", nullable = false, length = 64)
+    private String architectureStatus = "NOT_IMPLEMENTED";
+
     @Column(name = "history_depth_requested")
     private Integer historyDepthRequested;
 
@@ -80,6 +86,27 @@ public class AnalysisRunEntity {
 
     @Column(name = "total_co_change_pairs", nullable = false)
     private int totalCoChangePairs;
+
+    @Column(name = "total_internal_dependencies", nullable = false)
+    private int totalInternalDependencies;
+
+    @Column(name = "total_external_dependencies", nullable = false)
+    private int totalExternalDependencies;
+
+    @Column(name = "total_unresolved_dependencies", nullable = false)
+    private int totalUnresolvedDependencies;
+
+    @Column(name = "total_function_calls", nullable = false)
+    private int totalFunctionCalls;
+
+    @Column(name = "total_unresolved_calls", nullable = false)
+    private int totalUnresolvedCalls;
+
+    @Column(name = "total_components", nullable = false)
+    private int totalComponents;
+
+    @Column(name = "circular_dependency_count", nullable = false)
+    private int circularDependencyCount;
 
     @Column(name = "language_distribution_json", columnDefinition = "TEXT")
     private String languageDistributionJson;
@@ -310,5 +337,77 @@ public class AnalysisRunEntity {
 
     public void setErrorMessage(String errorMessage) {
         this.errorMessage = errorMessage;
+    }
+
+    public String getDependencyStatus() {
+        return dependencyStatus;
+    }
+
+    public void setDependencyStatus(String dependencyStatus) {
+        this.dependencyStatus = dependencyStatus;
+    }
+
+    public String getArchitectureStatus() {
+        return architectureStatus;
+    }
+
+    public void setArchitectureStatus(String architectureStatus) {
+        this.architectureStatus = architectureStatus;
+    }
+
+    public int getTotalInternalDependencies() {
+        return totalInternalDependencies;
+    }
+
+    public void setTotalInternalDependencies(int totalInternalDependencies) {
+        this.totalInternalDependencies = totalInternalDependencies;
+    }
+
+    public int getTotalExternalDependencies() {
+        return totalExternalDependencies;
+    }
+
+    public void setTotalExternalDependencies(int totalExternalDependencies) {
+        this.totalExternalDependencies = totalExternalDependencies;
+    }
+
+    public int getTotalUnresolvedDependencies() {
+        return totalUnresolvedDependencies;
+    }
+
+    public void setTotalUnresolvedDependencies(int totalUnresolvedDependencies) {
+        this.totalUnresolvedDependencies = totalUnresolvedDependencies;
+    }
+
+    public int getTotalFunctionCalls() {
+        return totalFunctionCalls;
+    }
+
+    public void setTotalFunctionCalls(int totalFunctionCalls) {
+        this.totalFunctionCalls = totalFunctionCalls;
+    }
+
+    public int getTotalUnresolvedCalls() {
+        return totalUnresolvedCalls;
+    }
+
+    public void setTotalUnresolvedCalls(int totalUnresolvedCalls) {
+        this.totalUnresolvedCalls = totalUnresolvedCalls;
+    }
+
+    public int getTotalComponents() {
+        return totalComponents;
+    }
+
+    public void setTotalComponents(int totalComponents) {
+        this.totalComponents = totalComponents;
+    }
+
+    public int getCircularDependencyCount() {
+        return circularDependencyCount;
+    }
+
+    public void setCircularDependencyCount(int circularDependencyCount) {
+        this.circularDependencyCount = circularDependencyCount;
     }
 }

@@ -4,6 +4,7 @@ from typing import Any, Optional
 from app.config import Settings
 from app.modules.base import AnalysisModule
 from app.modules.parsers.models import (
+    ExtractedCall,
     ExtractedCodeElement,
     ExtractedExport,
     ExtractedImport,
@@ -43,6 +44,7 @@ class SourceParsersModule(AnalysisModule):
 
 
 __all__ = [
+    "ExtractedCall",
     "ExtractedCodeElement",
     "ExtractedExport",
     "ExtractedImport",

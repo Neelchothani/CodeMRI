@@ -5,6 +5,7 @@ import tree_sitter_java
 
 from app.modules.parsers.base import LanguageParserAdapter
 from app.modules.parsers.models import (
+    ExtractedCall,
     ExtractedCodeElement,
     ExtractedExport,
     ExtractedImport,
@@ -154,3 +155,69 @@ class JavaParserAdapter(LanguageParserAdapter):
                     elements=elements,
                     imports=imports,
                 )
+
+    def extract_package_name(self, *, root: Node, source: bytes) -> Optional[str]:
+        for child in root.children:
+            if child.type == "package_declaration":
+                for sub in child.children:
+                    if sub.type in {"scoped_identifier", "identifier"}:
+                        pkg = self.node_text(source, sub)
+                        return pkg or None
+        return None
+
+    def extract_calls(
+        self,
+        *,
+        root: Node,
+        source: bytes,
+        elements: list[ExtractedCodeElement],
+    ) -> list[ExtractedCall]:
+        calls: list[ExtractedCall] = []
+        stack: list[Node] = [root]
+        while stack:
+            node = stack.pop()
+            if node.type == "method_invocation":
+                name_node = node.child_by_field_name("name")
+                obj_node = node.child_by_field_name("object")
+                callee = self.node_text(source, name_node)
+                if callee:
+                    line_no = node.start_point.row + 1
+                    caller_key, caller_qname = self.find_enclosing_caller(line_no, elements)
+                    receiver = self.node_text(source, obj_node) or None
+                    expr = f"{receiver}.{callee}" if receiver else callee
+                    calls.append(
+                        ExtractedCall(
+                            caller_element_key=caller_key,
+                            caller_qualified_name=caller_qname,
+                            callee_expression=expr,
+                            callee_name=callee,
+                            receiver_name=receiver,
+                            call_type="METHOD_CALL" if receiver else "FUNCTION_CALL",
+                            line_number=line_no,
+                        )
+                    )
+            elif node.type == "object_creation_expression":
+                type_node = node.child_by_field_name("type")
+                if type_node is not None:
+                    raw_type = self.node_text(source, type_node)
+                    base_type = raw_type.split("<", 1)[0].strip()
+                    callee = base_type.split(".")[-1].strip()
+                    receiver = (
+                        base_type.rsplit(".", 1)[0].strip() if "." in base_type else None
+                    )
+                    if callee:
+                        line_no = node.start_point.row + 1
+                        caller_key, caller_qname = self.find_enclosing_caller(line_no, elements)
+                        calls.append(
+                            ExtractedCall(
+                                caller_element_key=caller_key,
+                                caller_qualified_name=caller_qname,
+                                callee_expression=f"new {base_type}",
+                                callee_name=callee,
+                                receiver_name=receiver,
+                                call_type="CONSTRUCTOR_CALL",
+                                line_number=line_no,
+                            )
+                        )
+            stack.extend(reversed(node.children))
+        return calls

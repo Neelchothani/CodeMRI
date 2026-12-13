@@ -4,6 +4,7 @@ from typing import Literal, Optional
 
 ElementType = Literal["CLASS", "INTERFACE", "ENUM", "FUNCTION", "METHOD"]
 ImportKind = Literal["IMPORT", "FROM_IMPORT", "STATIC_IMPORT", "REQUIRE"]
+CallType = Literal["FUNCTION_CALL", "METHOD_CALL", "CONSTRUCTOR_CALL"]
 
 
 @dataclass(frozen=True)
@@ -36,6 +37,17 @@ class ExtractedExport:
 
 
 @dataclass(frozen=True)
+class ExtractedCall:
+    caller_element_key: Optional[str]
+    caller_qualified_name: str
+    callee_expression: str
+    callee_name: str
+    receiver_name: Optional[str]
+    call_type: CallType
+    line_number: int
+
+
+@dataclass(frozen=True)
 class ParsedFileResult:
     file_path: str
     language: str
@@ -48,9 +60,11 @@ class ParsedFileResult:
     export_count: int
     has_syntax_errors: bool
     parse_error_message: Optional[str] = None
+    package_name: Optional[str] = None
     elements: list[ExtractedCodeElement] = field(default_factory=list)
     imports: list[ExtractedImport] = field(default_factory=list)
     exports: list[ExtractedExport] = field(default_factory=list)
+    calls: list[ExtractedCall] = field(default_factory=list)
 
 
 @dataclass(frozen=True)

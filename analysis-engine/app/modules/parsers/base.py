@@ -1,9 +1,10 @@
 from abc import ABC, abstractmethod
-from typing import Iterable
+from typing import Iterable, Optional
 
 from tree_sitter import Language, Node, Parser
 
 from app.modules.parsers.models import (
+    ExtractedCall,
     ExtractedCodeElement,
     ExtractedExport,
     ExtractedImport,
@@ -40,6 +41,8 @@ class LanguageParserAdapter(ABC):
             imports=imports,
             exports=exports,
         )
+        package_name = self.extract_package_name(root=root, source=source_bytes)
+        calls = self.extract_calls(root=root, source=source_bytes, elements=elements)
 
         line_count, code_lines, comment_lines = self.compute_line_metrics(
             source_bytes, root
@@ -71,10 +74,44 @@ class LanguageParserAdapter(ABC):
             export_count=len(exports),
             has_syntax_errors=has_syntax_errors,
             parse_error_message=error_msg,
+            package_name=package_name,
             elements=elements,
             imports=imports,
             exports=exports,
+            calls=calls,
         )
+
+    def extract_package_name(self, *, root: Node, source: bytes) -> Optional[str]:
+        return None
+
+    def extract_calls(
+        self,
+        *,
+        root: Node,
+        source: bytes,
+        elements: list[ExtractedCodeElement],
+    ) -> list[ExtractedCall]:
+        return []
+
+    @staticmethod
+    def find_enclosing_caller(
+        line_number: int,
+        elements: list[ExtractedCodeElement],
+    ) -> tuple[Optional[str], str]:
+        """Return (element_key, qualified_name) of the narrowest enclosing function/method."""
+        best: Optional[ExtractedCodeElement] = None
+        best_span = 10**9
+        for el in elements:
+            if el.element_type not in {"FUNCTION", "METHOD"}:
+                continue
+            if el.start_line <= line_number <= el.end_line:
+                span = el.end_line - el.start_line
+                if span < best_span:
+                    best = el
+                    best_span = span
+        if best is not None:
+            return best.element_key, best.qualified_name
+        return None, "<module>"
 
     @abstractmethod
     def extract(
