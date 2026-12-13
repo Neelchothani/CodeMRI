@@ -1,8 +1,15 @@
 import {
+  AnalysisStatusResponse,
   ApiErrorResponse,
+  CoChangeResponse,
+  CommitHistoryResponse,
+  ContributorResponse,
   HealthResponse,
   RepositoryDetailsResponse,
   RepositoryStatusResponse,
+  RepositorySummaryResponse,
+  SourceFileStructureResponse,
+  SourceFileSummaryResponse,
 } from "./types";
 
 export const API_BASE_URL =
@@ -60,12 +67,33 @@ export async function listRepositories(): Promise<RepositoryStatusResponse[]> {
 }
 
 export async function submitRepository(
-  repositoryUrl: string
+  repositoryUrl: string,
+  options?: { historyDepth?: number; fullHistory?: boolean }
 ): Promise<RepositoryStatusResponse> {
   return requestJson<RepositoryStatusResponse>("/repositories", {
     method: "POST",
-    body: JSON.stringify({ repositoryUrl }),
+    body: JSON.stringify({
+      repositoryUrl,
+      historyDepth: options?.historyDepth ?? null,
+      fullHistory: options?.fullHistory ?? false,
+    }),
   });
+}
+
+export async function reanalyzeRepository(
+  id: string,
+  options?: { historyDepth?: number; fullHistory?: boolean }
+): Promise<RepositoryStatusResponse> {
+  return requestJson<RepositoryStatusResponse>(
+    `/repositories/${encodeURIComponent(id)}/analyze`,
+    {
+      method: "POST",
+      body: JSON.stringify({
+        historyDepth: options?.historyDepth ?? null,
+        fullHistory: options?.fullHistory ?? false,
+      }),
+    }
+  );
 }
 
 export async function getRepositoryStatus(
@@ -79,5 +107,69 @@ export async function getRepositoryDetails(
 ): Promise<RepositoryDetailsResponse> {
   return requestJson<RepositoryDetailsResponse>(
     `/repositories/${encodeURIComponent(id)}/details`
+  );
+}
+
+export async function getAnalysisStatus(
+  id: string
+): Promise<AnalysisStatusResponse> {
+  return requestJson<AnalysisStatusResponse>(
+    `/repositories/${encodeURIComponent(id)}/analysis-status`
+  );
+}
+
+export async function getRepositorySummary(
+  id: string
+): Promise<RepositorySummaryResponse> {
+  return requestJson<RepositorySummaryResponse>(
+    `/repositories/${encodeURIComponent(id)}/summary`
+  );
+}
+
+export async function getRepositoryFiles(
+  id: string,
+  params?: { language?: string; search?: string }
+): Promise<SourceFileSummaryResponse[]> {
+  const qs = new URLSearchParams();
+  if (params?.language) qs.set("language", params.language);
+  if (params?.search) qs.set("search", params.search);
+  const suffix = qs.toString() ? `?${qs.toString()}` : "";
+  return requestJson<SourceFileSummaryResponse[]>(
+    `/repositories/${encodeURIComponent(id)}/files${suffix}`
+  );
+}
+
+export async function getSourceFileDetails(
+  id: string,
+  fileId: string
+): Promise<SourceFileStructureResponse> {
+  return requestJson<SourceFileStructureResponse>(
+    `/repositories/${encodeURIComponent(id)}/files/${encodeURIComponent(fileId)}`
+  );
+}
+
+export async function getCommitHistory(
+  id: string,
+  limit = 100
+): Promise<CommitHistoryResponse> {
+  return requestJson<CommitHistoryResponse>(
+    `/repositories/${encodeURIComponent(id)}/commits?limit=${limit}`
+  );
+}
+
+export async function getContributors(
+  id: string
+): Promise<ContributorResponse[]> {
+  return requestJson<ContributorResponse[]>(
+    `/repositories/${encodeURIComponent(id)}/contributors`
+  );
+}
+
+export async function getCoChanges(
+  id: string,
+  limit = 100
+): Promise<CoChangeResponse[]> {
+  return requestJson<CoChangeResponse[]>(
+    `/repositories/${encodeURIComponent(id)}/co-changes?limit=${limit}`
   );
 }
