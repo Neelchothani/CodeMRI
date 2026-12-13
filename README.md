@@ -2,7 +2,7 @@
 
 CodeMRI analyses GitHub repositories and builds a unified **Software DNA** profile by combining source-code structure, dependencies, commit history, contributors, issues, technical debt, and software evolution—laying the foundation for ML-driven change-impact prediction.
 
-> **Current Milestone:** Phase 0 Foundation (Monorepo, Service Communication, Database Config, Dashboard Shell, and Health Checks)
+> **Current Milestone:** Phase 1 — Real GitHub Repository Integration (URL Validation, GitHub Metadata Retrieval, Controlled GitPython Shallow Cloning, PostgreSQL Persistence, and Live Dashboard Telemetry)
 
 ---
 
@@ -59,7 +59,7 @@ CodeMRI/
    cp .env.example .env
    ```
 
-2. Update `POSTGRES_PASSWORD`, `SPRING_DATASOURCE_USERNAME`, and `SPRING_DATASOURCE_PASSWORD` in `.env` with your local database credentials. Never commit `.env` to Git.
+2. Update `POSTGRES_PASSWORD`, `SPRING_DATASOURCE_USERNAME`, and `SPRING_DATASOURCE_PASSWORD` in `.env` with your local database credentials. Optionally set `GITHUB_API_TOKEN` for higher GitHub REST API rate limits (unauthenticated public access works without a token). Never commit `.env` to Git.
 
 ---
 

@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { listRepositories } from "@/lib/api";
 import { RepositoryStatusResponse } from "@/lib/types";
+import { formatCount } from "@/lib/validators";
 import { Card, CardContent, CardHeader } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -53,13 +54,21 @@ export default function DashboardPage() {
     router.push(`/analysis?id=${repo.id}`);
   }
 
+  const totalClonedFiles = repositories.reduce(
+    (sum, repo) => sum + (repo.ingestedFileCount ?? 0),
+    0
+  );
+  const clonedRepoCount = repositories.filter(
+    (repo) => repo.ingestionStatus === "CLONED"
+  ).length;
+
   return (
     <div className="space-y-6">
       <section className="rounded-xl border border-[#1e2636] bg-[#0d1118] p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="space-y-2">
             <div className="flex items-center gap-2">
-              <Badge variant="cyan">Phase 0 Foundation</Badge>
+              <Badge variant="cyan">Phase 1: GitHub Integration</Badge>
               <Badge variant="neutral">Software Intelligence</Badge>
             </div>
             <h1 className="text-xl font-semibold tracking-tight text-[#eef2f8] sm:text-2xl">
@@ -93,13 +102,13 @@ export default function DashboardPage() {
           <CardContent className="flex items-start justify-between">
             <div>
               <p className="font-mono text-[11px] uppercase tracking-wider text-[#667389]">
-                Registered Repositories
+                Ingested Repositories
               </p>
               <p className="mt-2 text-2xl font-semibold text-[#eef2f8]">
-                {loading ? "—" : repositories.length}
+                {loading ? "—" : `${clonedRepoCount} / ${repositories.length}`}
               </p>
               <p className="mt-1 text-xs text-[#9aa7bd]">
-                Tracked in PostgreSQL via Spring API
+                Cloned workspaces / registered in PostgreSQL
               </p>
             </div>
             <div className="rounded-lg border border-[#1e2636] bg-[#121822] p-2.5 text-cyan-400">
@@ -112,13 +121,13 @@ export default function DashboardPage() {
           <CardContent className="flex items-start justify-between">
             <div>
               <p className="font-mono text-[11px] uppercase tracking-wider text-[#667389]">
-                Indexed Source Files
+                Cloned Workspace Files
               </p>
               <p className="mt-2 text-2xl font-semibold text-[#eef2f8]">
-                Not Indexed
+                {loading ? "—" : formatCount(totalClonedFiles)}
               </p>
               <p className="mt-1 text-xs text-[#9aa7bd]">
-                Tree-sitter parser scheduled for Phase 1
+                Source files across ingested workspaces (AST parsing in Phase 2)
               </p>
             </div>
             <div className="rounded-lg border border-[#1e2636] bg-[#121822] p-2.5 text-blue-400">
@@ -134,10 +143,10 @@ export default function DashboardPage() {
                 Extracted Modules
               </p>
               <p className="mt-2 text-2xl font-semibold text-[#eef2f8]">
-                Not Extracted
+                Pending Phase 2
               </p>
               <p className="mt-1 text-xs text-[#9aa7bd]">
-                Dependency graph scheduled for Phase 2
+                Dependency graph extraction scheduled for Phase 2
               </p>
             </div>
             <div className="rounded-lg border border-[#1e2636] bg-[#121822] p-2.5 text-[#9aa7bd]">
@@ -149,8 +158,8 @@ export default function DashboardPage() {
 
       <Card>
         <CardHeader
-          title="Submit Repository for Analysis"
-          description="Enter a public GitHub repository URL. Spring Boot registers the repository and validates pipeline readiness with the Python FastAPI engine."
+          title="Submit Repository for Ingestion"
+          description="Enter a public GitHub repository URL. Spring Boot verifies metadata via GitHub API and triggers a shallow clone in the Python FastAPI engine."
         />
         <CardContent>
           <RepoSubmitForm onSubmitted={handleSubmitted} />
@@ -160,7 +169,7 @@ export default function DashboardPage() {
       <Card>
         <CardHeader
           title="Recent Repositories"
-          description="Repositories persisted in PostgreSQL."
+          description="Repositories and GitHub metadata persisted in PostgreSQL."
           action={
             <Button
               variant="ghost"

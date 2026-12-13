@@ -1,9 +1,9 @@
 import React from "react";
 import Link from "next/link";
-import { ExternalLink, FolderGit2 } from "lucide-react";
+import { Code2, ExternalLink, FileCode2, FolderGit2, Star } from "lucide-react";
 import { RepositoryStatusResponse } from "@/lib/types";
-import { formatTimestamp } from "@/lib/validators";
-import { RepoStatusBadge } from "./RepoStatusBadge";
+import { formatCount, formatTimestamp } from "@/lib/validators";
+import { IngestionStatusBadge, RepoStatusBadge } from "./RepoStatusBadge";
 import { EmptyState } from "@/components/ui/EmptyState";
 
 interface RecentReposListProps {
@@ -32,8 +32,8 @@ export function RecentReposList({
     return (
       <EmptyState
         icon={FolderGit2}
-        title="No repositories registered yet"
-        description="Submit a GitHub repository URL above to register it in PostgreSQL and dispatch a Phase 0 validation request to the FastAPI Analysis Engine."
+        title="No repositories ingested yet"
+        description="Submit a public GitHub repository URL above to retrieve its metadata, store it in PostgreSQL, and shallow-clone it into the analysis workspace."
       />
     );
   }
@@ -45,7 +45,7 @@ export function RecentReposList({
           key={repo.id}
           className="flex flex-col justify-between gap-3 px-4 py-3.5 transition-colors hover:bg-[#101622] sm:flex-row sm:items-center"
         >
-          <div className="min-w-0">
+          <div className="min-w-0 space-y-1">
             <div className="flex items-center gap-2">
               <Link
                 href={`/analysis?id=${repo.id}`}
@@ -63,11 +63,33 @@ export function RecentReposList({
                 <ExternalLink className="h-3.5 w-3.5" />
               </a>
             </div>
-            <p className="mt-1 truncate font-mono text-[11px] text-[#667389]">
-              {repo.repositoryUrl} &middot; Updated {formatTimestamp(repo.updatedAt)}
-            </p>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[#667389]">
+              {repo.primaryLanguage ? (
+                <span className="inline-flex items-center gap-1 text-[#9aa7bd]">
+                  <Code2 className="h-3 w-3 text-cyan-400" />
+                  {repo.primaryLanguage}
+                </span>
+              ) : null}
+              {repo.starsCount !== null && repo.starsCount !== undefined ? (
+                <span className="inline-flex items-center gap-1 font-mono text-[#9aa7bd]">
+                  <Star className="h-3 w-3 text-amber-400" />
+                  {formatCount(repo.starsCount)}
+                </span>
+              ) : null}
+              {repo.ingestedFileCount !== null &&
+              repo.ingestedFileCount !== undefined ? (
+                <span className="inline-flex items-center gap-1 font-mono text-[#9aa7bd]">
+                  <FileCode2 className="h-3 w-3 text-emerald-400" />
+                  {formatCount(repo.ingestedFileCount)} files
+                </span>
+              ) : null}
+              <span className="font-mono">
+                Updated {formatTimestamp(repo.updatedAt)}
+              </span>
+            </div>
           </div>
-          <div className="flex items-center gap-3 self-start sm:self-center">
+          <div className="flex items-center gap-2.5 self-start sm:self-center">
+            <IngestionStatusBadge status={repo.ingestionStatus} />
             <RepoStatusBadge status={repo.status} />
             <Link
               href={`/analysis?id=${repo.id}`}
