@@ -68,7 +68,7 @@ export default function DashboardPage() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="space-y-2">
             <div className="flex items-center gap-2">
-              <Badge variant="cyan">Phase 1: GitHub Integration</Badge>
+              <Badge variant="cyan">Phase 2: Code Intelligence &amp; Mining</Badge>
               <Badge variant="neutral">Software Intelligence</Badge>
             </div>
             <h1 className="text-xl font-semibold tracking-tight text-[#eef2f8] sm:text-2xl">
@@ -127,7 +127,7 @@ export default function DashboardPage() {
                 {loading ? "—" : formatCount(totalClonedFiles)}
               </p>
               <p className="mt-1 text-xs text-[#9aa7bd]">
-                Source files across ingested workspaces (AST parsing in Phase 2)
+                Files in ingested workspaces (Tree-sitter ASTs in Analysis tab)
               </p>
             </div>
             <div className="rounded-lg border border-[#1e2636] bg-[#121822] p-2.5 text-blue-400">
@@ -143,10 +143,10 @@ export default function DashboardPage() {
                 Extracted Modules
               </p>
               <p className="mt-2 text-2xl font-semibold text-[#eef2f8]">
-                Pending Phase 2
+                Pending Phase 3
               </p>
               <p className="mt-1 text-xs text-[#9aa7bd]">
-                Dependency graph extraction scheduled for Phase 2
+                Cross-module dependency graphs scheduled for Phase 3
               </p>
             </div>
             <div className="rounded-lg border border-[#1e2636] bg-[#121822] p-2.5 text-[#9aa7bd]">
