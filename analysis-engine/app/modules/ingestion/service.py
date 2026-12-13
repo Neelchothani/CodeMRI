@@ -1,9 +1,12 @@
 from datetime import datetime, timezone
+import gc
 import logging
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
+import time
 from typing import Optional
 import uuid
 
@@ -164,7 +167,7 @@ def ingest_github_repository(
         except TypeError:
             active_branch = default_branch or "HEAD"
 
-        repo.close()
+        _close_repo_safely(repo)
         repo = None
 
         file_count, size_bytes = inspect_cloned_workspace(
@@ -172,8 +175,7 @@ def ingest_github_repository(
         )
 
         # Replace any previous workspace for this repository ID cleanly
-        cleanup_workspace(target_path)
-        staging_path.rename(target_path)
+        _promote_staging_workspace(staging_path, target_path)
 
         completed_at = datetime.now(timezone.utc)
         logger.info(
@@ -199,28 +201,73 @@ def ingest_github_repository(
             completed_at=completed_at,
         )
     except IngestionError:
-        cleanup_workspace(staging_path)
+        _close_repo_safely(repo)
+        repo = None
+        cleanup_workspace(staging_path, ignore_errors=True)
         raise
     except subprocess.TimeoutExpired as exc:
-        cleanup_workspace(staging_path)
+        _close_repo_safely(repo)
+        repo = None
+        cleanup_workspace(staging_path, ignore_errors=True)
         raise CloneTimeoutError(
             f"Cloning {clean_owner}/{clean_name} exceeded {cfg.clone_timeout_seconds}s timeout."
         ) from exc
     except GitCommandError as exc:
-        cleanup_workspace(staging_path)
+        _close_repo_safely(repo)
+        repo = None
+        cleanup_workspace(staging_path, ignore_errors=True)
         raise _classify_git_error(exc, clean_owner, clean_name) from exc
     except OSError as exc:
-        cleanup_workspace(staging_path)
+        _close_repo_safely(repo)
+        repo = None
+        cleanup_workspace(staging_path, ignore_errors=True)
         raise RepositoryUnavailableError(
             f"Filesystem or process error during ingestion of {clean_owner}/{clean_name}: {exc}",
             http_status=500,
         ) from exc
     except Exception as exc:
-        cleanup_workspace(staging_path)
+        _close_repo_safely(repo)
+        repo = None
+        cleanup_workspace(staging_path, ignore_errors=True)
         raise RepositoryUnavailableError(
             f"Unexpected error during ingestion of {clean_owner}/{clean_name}: {exc}",
             http_status=500,
         ) from exc
     finally:
         if repo is not None:
-            repo.close()
+            _close_repo_safely(repo)
+
+
+def _close_repo_safely(repo: Optional[Repo]) -> None:
+    if repo is None:
+        return
+    try:
+        repo.git.clear_cache()
+    except Exception:
+        pass
+    try:
+        repo.close()
+    except Exception:
+        pass
+    gc.collect()
+
+
+def _promote_staging_workspace(staging_path: Path, target_path: Path) -> None:
+    """
+    Atomically swap staging_path into target_path, retrying Windows transient file locks
+    (e.g. antivirus/indexer handles right after git clone) and falling back to copytree.
+    """
+    cleanup_workspace(target_path)
+    for delay in (0.0, 0.2, 0.4, 0.8, 1.2, 2.0):
+        if delay:
+            gc.collect()
+            time.sleep(delay)
+        try:
+            staging_path.rename(target_path)
+            return
+        except PermissionError:
+            continue
+
+    cleanup_workspace(target_path, ignore_errors=True)
+    shutil.copytree(staging_path, target_path, symlinks=False, dirs_exist_ok=True)
+    cleanup_workspace(staging_path, ignore_errors=True)

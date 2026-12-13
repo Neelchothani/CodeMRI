@@ -19,7 +19,7 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:8080"
 
     workspace_dir: str = ""
-    clone_timeout_seconds: int = 90
+    clone_timeout_seconds: int = 180
     max_repo_size_mb: int = 500
 
     # Phase 2 parser limits

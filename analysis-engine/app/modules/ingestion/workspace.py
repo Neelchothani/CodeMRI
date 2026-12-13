@@ -3,6 +3,7 @@ from pathlib import Path
 import re
 import shutil
 import stat
+import time
 from typing import Callable
 
 from app.modules.ingestion.exceptions import InvalidRepositoryError, RepositoryTooLargeError
@@ -31,19 +32,40 @@ def resolve_workspace_path(workspace_root: Path, folder_name: str) -> Path:
 
 
 def _handle_readonly_remove(func: Callable[[str], None], path: str, _exc_info: object) -> None:
-    os.chmod(path, stat.S_IWRITE)
+    try:
+        os.chmod(path, stat.S_IWRITE)
+    except OSError:
+        pass
+    for delay in (0.0, 0.1, 0.25, 0.5):
+        if delay:
+            time.sleep(delay)
+        try:
+            func(path)
+            return
+        except PermissionError:
+            continue
     func(path)
 
 
-def cleanup_workspace(path: Path) -> None:
+def cleanup_workspace(path: Path, *, ignore_errors: bool = False) -> None:
     """Safely delete a workspace directory, including read-only Git packfiles on Windows."""
     if not path.exists():
         return
-    try:
-        shutil.rmtree(path, onexc=_handle_readonly_remove)
-    except TypeError:
-        # Python < 3.12 compatibility fallback
-        shutil.rmtree(path, onerror=_handle_readonly_remove)
+    last_error: OSError | None = None
+    for delay in (0.0, 0.2, 0.5, 1.0):
+        if delay:
+            time.sleep(delay)
+        try:
+            try:
+                shutil.rmtree(path, onexc=_handle_readonly_remove)
+            except TypeError:
+                # Python < 3.12 compatibility fallback
+                shutil.rmtree(path, onerror=_handle_readonly_remove)
+            return
+        except OSError as exc:
+            last_error = exc
+    if not ignore_errors and last_error is not None:
+        raise last_error
 
 
 def inspect_cloned_workspace(path: Path, max_size_bytes: int) -> tuple[int, int]:
