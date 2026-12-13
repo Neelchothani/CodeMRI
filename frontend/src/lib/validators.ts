@@ -1,5 +1,5 @@
 const GITHUB_REPO_REGEX =
-  /^https:\/\/github\.com\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+?)(?:\.git)?\/?$/;
+  /^https:\/\/github\.com\/([A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?)\/([A-Za-z0-9._-]+?)(?:\.git)?\/?$/;
 
 export interface ParsedGitHubRepository {
   canonicalUrl: string;
@@ -21,12 +21,20 @@ export function validateGitHubUrl(rawUrl: string): {
   if (!match) {
     return {
       valid: false,
-      error: "Expected a valid GitHub repository URL (e.g. https://github.com/owner/repository).",
+      error:
+        "Expected a valid public GitHub repository URL (e.g. https://github.com/owner/repository).",
     };
   }
 
   const owner = match[1];
   const name = match[2];
+  if (name === "." || name === ".." || name.includes("..")) {
+    return {
+      valid: false,
+      error: "Repository URL contains invalid path segments.",
+    };
+  }
+
   return {
     valid: true,
     parsed: {
@@ -37,7 +45,10 @@ export function validateGitHubUrl(rawUrl: string): {
   };
 }
 
-export function formatTimestamp(isoString: string): string {
+export function formatTimestamp(isoString: string | null | undefined): string {
+  if (!isoString) {
+    return "—";
+  }
   const date = new Date(isoString);
   if (Number.isNaN(date.getTime())) {
     return isoString;
@@ -49,4 +60,21 @@ export function formatTimestamp(isoString: string): string {
     hour: "2-digit",
     minute: "2-digit",
   }).format(date);
+}
+
+export function formatCount(value: number | null | undefined): string {
+  if (value === null || value === undefined) {
+    return "—";
+  }
+  return new Intl.NumberFormat("en-US").format(value);
+}
+
+export function formatSizeKb(sizeKb: number | null | undefined): string {
+  if (sizeKb === null || sizeKb === undefined) {
+    return "—";
+  }
+  if (sizeKb < 1024) {
+    return `${sizeKb} KB`;
+  }
+  return `${(sizeKb / 1024).toFixed(1)} MB`;
 }
