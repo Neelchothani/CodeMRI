@@ -2,7 +2,7 @@
 
 CodeMRI analyses GitHub repositories and builds a unified **Software DNA** profile by combining source-code structure, dependencies, commit history, contributors, issues, technical debt, and software evolution—laying the foundation for ML-driven change-impact prediction.
 
-> **Current Milestone:** Phase 1 — Real GitHub Repository Integration (URL Validation, GitHub Metadata Retrieval, Controlled GitPython Shallow Cloning, PostgreSQL Persistence, and Live Dashboard Telemetry)
+> **Current Milestone:** Phase 2 — Source Code Intelligence (Tree-sitter: Python, JavaScript, TypeScript, Java) & Git History Mining (Commits, Contributors, Churn, and Historical Co-Change Analysis)
 
 ---
 
@@ -139,16 +139,22 @@ Open [http://localhost:3000](http://localhost:3000).
 
 ---
 
-## Key Endpoints (Phase 0)
+## Key Endpoints (Phase 2)
 
 - **Spring Boot (`http://localhost:8080/api`)**
   - `GET /api/health` — Backend, PostgreSQL, and Analysis Engine health check
-  - `POST /api/repositories` — Validate GitHub URL, persist `RepositoryEntity`, and invoke FastAPI `POST /analyze`
+  - `POST /api/repositories` — Validate GitHub URL, fetch metadata, persist `RepositoryEntity`, and trigger Phase 2 pipeline
+  - `POST /api/repositories/{id}/analyze` — Re-run analysis with configurable `historyDepth` / `fullHistory`
   - `GET /api/repositories` — List registered repositories
-  - `GET /api/repositories/{id}` — Repository status summary
-  - `GET /api/repositories/{id}/details` — Full repository details & analysis module readiness
+  - `GET /api/repositories/{id}` & `GET /api/repositories/{id}/details` — Status, metadata, and module readiness
+  - `GET /api/repositories/{id}/analysis-status` — Latest analysis run status (`parserStatus`, `miningStatus`, history scope)
+  - `GET /api/repositories/{id}/summary` — Language distribution, LOC, classes, functions, imports, commits, contributors
+  - `GET /api/repositories/{id}/files` & `GET /api/repositories/{id}/files/{fileId}` — Parsed source files, AST elements, imports, and exports
+  - `GET /api/repositories/{id}/commits` — Mined commits, activity timeline, and frequently modified files
+  - `GET /api/repositories/{id}/contributors` — Contributor activity summary
+  - `GET /api/repositories/{id}/co-changes` — Historical co-change pairs
 - **FastAPI Analysis Engine (`http://localhost:8000`)**
-  - `GET /health` — Service health & module readiness status
-  - `POST /analyze` — Validates repository payload and returns structured `NOT_IMPLEMENTED` pipeline response
+  - `GET /health` — Service health & module readiness (`ingestion`, `parsers`, `repository_mining` = `READY`)
+  - `POST /analyze` — Executes repository ingestion, Tree-sitter AST parsing (`Python`, `JavaScript`, `TypeScript`, `Java`), and GitPython history mining
 
 See [docs/api-contracts.md](docs/api-contracts.md) and [docs/architecture.md](docs/architecture.md) for full details.
