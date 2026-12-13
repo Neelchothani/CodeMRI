@@ -4,10 +4,13 @@ import { Badge } from "@/components/ui/Badge";
 
 export function RepoStatusBadge({ status }: { status: RepositoryStatus }) {
   switch (status) {
+    case "ANALYSED":
+    case "COMPLETED":
+      return <Badge variant="success">Analysed</Badge>;
+    case "PARTIAL":
+      return <Badge variant="warning">Partial</Badge>;
     case "INGESTED":
       return <Badge variant="cyan">Ingested</Badge>;
-    case "COMPLETED":
-      return <Badge variant="success">Completed</Badge>;
     case "ANALYSING":
       return <Badge variant="blue">Analysing</Badge>;
     case "PIPELINE_NOT_IMPLEMENTED":
