@@ -5,6 +5,17 @@ public record AnalysisEngineRequest(
         String repositoryUrl,
         String owner,
         String name,
-        String defaultBranch
+        String defaultBranch,
+        Integer historyDepth,
+        boolean fullHistory
 ) {
+    public AnalysisEngineRequest(
+            String repositoryId,
+            String repositoryUrl,
+            String owner,
+            String name,
+            String defaultBranch
+    ) {
+        this(repositoryId, repositoryUrl, owner, name, defaultBranch, null, false);
+    }
 }

@@ -5,6 +5,7 @@ import com.codemri.api.dto.AnalysisEngineHealthPayload;
 import com.codemri.api.dto.AnalysisEngineRequest;
 import com.codemri.api.dto.AnalysisEngineResponse;
 import com.codemri.api.dto.GitHubRepositoryMetadata;
+import com.codemri.api.dto.ReanalyzeRequest;
 import com.codemri.api.dto.RepositoryDetailsResponse;
 import com.codemri.api.dto.RepositoryStatusResponse;
 import com.codemri.api.dto.RepositorySubmissionRequest;
@@ -39,30 +40,30 @@ public class RepositoryService {
     private final RepositoryEntityRepository repositoryRepository;
     private final AnalysisEngineClient analysisEngineClient;
     private final GitHubApiClient gitHubApiClient;
+    private final AnalysisPersistenceService analysisPersistenceService;
     private final TransactionTemplate transactionTemplate;
 
     public RepositoryService(
             RepositoryEntityRepository repositoryRepository,
             AnalysisEngineClient analysisEngineClient,
             GitHubApiClient gitHubApiClient,
+            AnalysisPersistenceService analysisPersistenceService,
             TransactionTemplate transactionTemplate
     ) {
         this.repositoryRepository = repositoryRepository;
         this.analysisEngineClient = analysisEngineClient;
         this.gitHubApiClient = gitHubApiClient;
+        this.analysisPersistenceService = analysisPersistenceService;
         this.transactionTemplate = transactionTemplate;
     }
 
     public RepositoryStatusResponse submitRepository(RepositorySubmissionRequest request) {
         ParsedGitHubRepo parsed = parseGitHubUrl(request.repositoryUrl());
-
-        // 1. Verify existence and fetch real metadata from GitHub API before persisting/cloning
         GitHubRepositoryMetadata metadata = gitHubApiClient.fetchRepositoryMetadata(
                 parsed.owner(), parsed.name()
         );
 
-        // 2. Persist/update repository metadata & IN_PROGRESS ingestion state in a short transaction
-        Instant ingestionStartedAt = Instant.now();
+        Instant startedAt = Instant.now();
         RepositoryEntity prepared = transactionTemplate.execute(status -> {
             RepositoryEntity entity = repositoryRepository
                     .findByRepositoryUrlIgnoreCase(metadata.canonicalUrl())
@@ -83,31 +84,67 @@ public class RepositoryService {
             entity.setRepoUpdatedAt(metadata.repoUpdatedAt());
             entity.setStatus(RepositoryStatus.ANALYSING);
             entity.setIngestionStatus(IngestionStatus.IN_PROGRESS);
-            entity.setIngestionStartedAt(ingestionStartedAt);
+            entity.setIngestionStartedAt(startedAt);
             entity.setIngestionCompletedAt(null);
             entity.setErrorMessage(null);
             return repositoryRepository.save(entity);
         });
 
         if (prepared == null) {
-            throw new IllegalStateException("Failed to persist repository record before ingestion.");
+            throw new IllegalStateException("Failed to persist repository record before analysis.");
         }
 
-        // 3. Dispatch shallow-clone ingestion to Python FastAPI outside the DB transaction
+        return runAnalysisPipeline(
+                prepared,
+                startedAt,
+                request.historyDepth(),
+                Boolean.TRUE.equals(request.fullHistory())
+        );
+    }
+
+    public RepositoryStatusResponse reanalyzeRepository(UUID id, ReanalyzeRequest request) {
+        RepositoryEntity existing = findOrThrow(id);
+        Instant startedAt = Instant.now();
+        RepositoryEntity prepared = transactionTemplate.execute(status -> {
+            RepositoryEntity entity = findOrThrow(existing.getId());
+            entity.setStatus(RepositoryStatus.ANALYSING);
+            entity.setIngestionStatus(IngestionStatus.IN_PROGRESS);
+            entity.setIngestionStartedAt(startedAt);
+            entity.setIngestionCompletedAt(null);
+            entity.setErrorMessage(null);
+            return repositoryRepository.save(entity);
+        });
+        if (prepared == null) {
+            throw new IllegalStateException("Failed to prepare repository for re-analysis.");
+        }
+        return runAnalysisPipeline(
+                prepared,
+                startedAt,
+                request != null ? request.historyDepth() : null,
+                request != null && Boolean.TRUE.equals(request.fullHistory())
+        );
+    }
+
+    private RepositoryStatusResponse runAnalysisPipeline(
+            RepositoryEntity prepared,
+            Instant startedAt,
+            Integer historyDepth,
+            boolean fullHistory
+    ) {
         AnalysisEngineRequest engineRequest = new AnalysisEngineRequest(
                 prepared.getId().toString(),
                 prepared.getRepositoryUrl(),
                 prepared.getOwner(),
                 prepared.getName(),
-                prepared.getDefaultBranch()
+                prepared.getDefaultBranch(),
+                historyDepth,
+                fullHistory
         );
 
         AnalysisEngineCallResult callResult = analysisEngineClient.triggerIngestion(engineRequest);
 
-        // 4. Persist final ingestion outcome in a short transaction
         RepositoryEntity updated = transactionTemplate.execute(status -> {
-            RepositoryEntity entity = repositoryRepository.findById(prepared.getId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Repository disappeared during ingestion."));
+            RepositoryEntity entity = findOrThrow(prepared.getId());
 
             if (callResult.outcome() == AnalysisEngineCallResult.Outcome.SUCCESS && callResult.response() != null) {
                 AnalysisEngineResponse response = callResult.response();
@@ -119,7 +156,6 @@ public class RepositoryService {
                     entity.setStatus(RepositoryStatus.PIPELINE_NOT_IMPLEMENTED);
                     entity.setIngestionStatus(IngestionStatus.PENDING);
                 } else {
-                    entity.setStatus(RepositoryStatus.INGESTED);
                     entity.setIngestionStatus(IngestionStatus.CLONED);
                     entity.setWorkspaceReference(response.workspaceReference());
                     entity.setClonedCommitSha(response.clonedCommitSha());
@@ -132,6 +168,14 @@ public class RepositoryService {
                                     ? response.ingestionCompletedAt()
                                     : Instant.now()
                     );
+
+                    if ("ANALYSED".equalsIgnoreCase(response.status())) {
+                        entity.setStatus(RepositoryStatus.ANALYSED);
+                    } else if ("PARTIAL".equalsIgnoreCase(response.status())) {
+                        entity.setStatus(RepositoryStatus.PARTIAL);
+                    } else {
+                        entity.setStatus(RepositoryStatus.INGESTED);
+                    }
                 }
             } else if (callResult.outcome() == AnalysisEngineCallResult.Outcome.UNREACHABLE) {
                 entity.setStatus(RepositoryStatus.ANALYSIS_ENGINE_UNAVAILABLE);
@@ -164,6 +208,16 @@ public class RepositoryService {
             throw new ExternalServiceException(mappedStatus, callResult.errorMessage());
         }
 
+        if (callResult.outcome() == AnalysisEngineCallResult.Outcome.SUCCESS
+                && callResult.response() != null
+                && (callResult.response().parsing() != null || callResult.response().mining() != null)) {
+            analysisPersistenceService.persistAnalysisResult(
+                    updated.getId(),
+                    startedAt,
+                    callResult.response()
+            );
+        }
+
         return toStatusResponse(updated);
     }
 
@@ -192,7 +246,7 @@ public class RepositoryService {
         Optional<AnalysisEngineHealthPayload> health = analysisEngineClient.checkHealth();
         if (health.isPresent()) {
             AnalysisEngineHealthPayload payload = health.get();
-            pipelineStage = payload.pipelineStage() != null ? payload.pipelineStage() : "phase-1-ingestion";
+            pipelineStage = payload.pipelineStage() != null ? payload.pipelineStage() : "phase-2-intelligence";
             if (payload.modules() != null) {
                 List<String> ready = new ArrayList<>();
                 List<String> pending = new ArrayList<>();
