@@ -1,0 +1,191 @@
+"use client";
+
+import React, { useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import Link from "next/link";
+import {
+  Boxes,
+  Dna,
+  FileCode2,
+  FolderGit2,
+  GitBranch,
+  RefreshCw,
+} from "lucide-react";
+import { listRepositories } from "@/lib/api";
+import { RepositoryStatusResponse } from "@/lib/types";
+import { Card, CardContent, CardHeader } from "@/components/ui/Card";
+import { Badge } from "@/components/ui/Badge";
+import { Button } from "@/components/ui/Button";
+import { StatusBanner } from "@/components/ui/StatusBanner";
+import { RepoSubmitForm } from "@/components/analysis/RepoSubmitForm";
+import { RecentReposList } from "@/components/analysis/RecentReposList";
+
+export default function DashboardPage() {
+  const router = useRouter();
+  const [repositories, setRepositories] = useState<RepositoryStatusResponse[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const loadRepositories = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const data = await listRepositories();
+      setRepositories(data);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to load repositories."
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadRepositories();
+  }, [loadRepositories]);
+
+  function handleSubmitted(repo: RepositoryStatusResponse) {
+    setRepositories((prev) => {
+      const filtered = prev.filter((item) => item.id !== repo.id);
+      return [repo, ...filtered];
+    });
+    router.push(`/analysis?id=${repo.id}`);
+  }
+
+  return (
+    <div className="space-y-6">
+      <section className="rounded-xl border border-[#1e2636] bg-[#0d1118] p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="space-y-2">
+            <div className="flex items-center gap-2">
+              <Badge variant="cyan">Phase 0 Foundation</Badge>
+              <Badge variant="neutral">Software Intelligence</Badge>
+            </div>
+            <h1 className="text-xl font-semibold tracking-tight text-[#eef2f8] sm:text-2xl">
+              CodeMRI — Software Evolution &amp; Change-Impact Analysis
+            </h1>
+            <p className="max-w-3xl text-sm leading-relaxed text-[#9aa7bd]">
+              Constructs a unified Software DNA profile for GitHub repositories
+              by combining source-code AST structure, dependency topology,
+              commit history, technical debt, and evolution signals.
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <Link href="/dna">
+              <Button variant="secondary" size="sm">
+                <Dna className="h-3.5 w-3.5 text-cyan-400" />
+                Software DNA
+              </Button>
+            </Link>
+            <Link href="/impact">
+              <Button variant="secondary" size="sm">
+                <GitBranch className="h-3.5 w-3.5 text-blue-400" />
+                Change Impact
+              </Button>
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      <section className="grid gap-4 sm:grid-cols-3">
+        <Card>
+          <CardContent className="flex items-start justify-between">
+            <div>
+              <p className="font-mono text-[11px] uppercase tracking-wider text-[#667389]">
+                Registered Repositories
+              </p>
+              <p className="mt-2 text-2xl font-semibold text-[#eef2f8]">
+                {loading ? "—" : repositories.length}
+              </p>
+              <p className="mt-1 text-xs text-[#9aa7bd]">
+                Tracked in PostgreSQL via Spring API
+              </p>
+            </div>
+            <div className="rounded-lg border border-[#1e2636] bg-[#121822] p-2.5 text-cyan-400">
+              <FolderGit2 className="h-5 w-5" />
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardContent className="flex items-start justify-between">
+            <div>
+              <p className="font-mono text-[11px] uppercase tracking-wider text-[#667389]">
+                Indexed Source Files
+              </p>
+              <p className="mt-2 text-2xl font-semibold text-[#eef2f8]">
+                Not Indexed
+              </p>
+              <p className="mt-1 text-xs text-[#9aa7bd]">
+                Tree-sitter parser scheduled for Phase 1
+              </p>
+            </div>
+            <div className="rounded-lg border border-[#1e2636] bg-[#121822] p-2.5 text-blue-400">
+              <FileCode2 className="h-5 w-5" />
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardContent className="flex items-start justify-between">
+            <div>
+              <p className="font-mono text-[11px] uppercase tracking-wider text-[#667389]">
+                Extracted Modules
+              </p>
+              <p className="mt-2 text-2xl font-semibold text-[#eef2f8]">
+                Not Extracted
+              </p>
+              <p className="mt-1 text-xs text-[#9aa7bd]">
+                Dependency graph scheduled for Phase 2
+              </p>
+            </div>
+            <div className="rounded-lg border border-[#1e2636] bg-[#121822] p-2.5 text-[#9aa7bd]">
+              <Boxes className="h-5 w-5" />
+            </div>
+          </CardContent>
+        </Card>
+      </section>
+
+      <Card>
+        <CardHeader
+          title="Submit Repository for Analysis"
+          description="Enter a public GitHub repository URL. Spring Boot registers the repository and validates pipeline readiness with the Python FastAPI engine."
+        />
+        <CardContent>
+          <RepoSubmitForm onSubmitted={handleSubmitted} />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader
+          title="Recent Repositories"
+          description="Repositories persisted in PostgreSQL."
+          action={
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={loadRepositories}
+              disabled={loading}
+            >
+              <RefreshCw
+                className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`}
+              />
+              Refresh
+            </Button>
+          }
+        />
+        <CardContent className="space-y-3">
+          {error ? (
+            <StatusBanner
+              tone="warning"
+              title="Backend Connection Unavailable"
+              message={error}
+            />
+          ) : null}
+          <RecentReposList repositories={repositories} loading={loading} />
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
