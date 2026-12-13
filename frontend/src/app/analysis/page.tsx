@@ -78,15 +78,16 @@ function RepositoryAnalysisContent() {
           Repository Analysis
         </h1>
         <p className="mt-1 text-sm text-[#9aa7bd]">
-          Submit a GitHub repository URL to register metadata and inspect live
-          orchestration status between Spring Boot and the FastAPI Analysis Engine.
+          Submit a public GitHub repository URL to retrieve verified GitHub
+          metadata, shallow-clone source files into the analysis workspace, and
+          inspect live ingestion status.
         </p>
       </div>
 
       <Card>
         <CardHeader
           title="GitHub Repository Input"
-          description="Validates repository URL format, persists metadata in PostgreSQL, and queries POST /analyze on the FastAPI service."
+          description="Validates public GitHub URLs, retrieves metadata from GitHub REST API, stores records in PostgreSQL, and triggers FastAPI shallow cloning."
         />
         <CardContent>
           <RepoSubmitForm
@@ -109,14 +110,14 @@ function RepositoryAnalysisContent() {
           <Card>
             <CardContent className="flex items-center justify-center gap-3 py-12 text-sm text-[#9aa7bd]">
               <Loader2 className="h-4 w-4 animate-spin text-cyan-400" />
-              <span>Fetching repository status and engine pipeline state...</span>
+              <span>Fetching repository metadata and ingestion state...</span>
             </CardContent>
           </Card>
         ) : details ? (
           <div className="space-y-3">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-semibold text-[#eef2f8]">
-                Selected Repository Status
+                Repository Metadata &amp; Ingestion Telemetry
               </h2>
               <Button
                 variant="secondary"
@@ -134,14 +135,14 @@ function RepositoryAnalysisContent() {
         <EmptyState
           icon={ScanSearch}
           title="No repository selected"
-          description="Submit a GitHub repository URL above or select an existing repository below to inspect its orchestration status."
+          description="Submit a public GitHub repository URL above or select a previously submitted repository below to inspect its metadata and ingestion status."
         />
       )}
 
       <Card>
         <CardHeader
-          title="Registered Repositories"
-          description="Select a repository to inspect its current status and module readiness."
+          title="Previously Submitted Repositories"
+          description="Select any persisted repository to view its GitHub metadata and workspace ingestion status."
         />
         <CardContent>
           <RecentReposList repositories={recentRepos} loading={loadingList} />

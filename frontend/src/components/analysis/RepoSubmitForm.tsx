@@ -38,7 +38,7 @@ export function RepoSubmitForm({
       onSubmitted?.(response);
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Failed to submit repository."
+        err instanceof Error ? err.message : "Failed to ingest repository."
       );
     } finally {
       setSubmitting(false);
@@ -64,7 +64,7 @@ export function RepoSubmitForm({
           {submitting ? (
             <>
               <Loader2 className="h-4 w-4 animate-spin" />
-              <span>Submitting...</span>
+              <span>Ingesting...</span>
             </>
           ) : (
             <>
@@ -75,8 +75,21 @@ export function RepoSubmitForm({
         </Button>
       </div>
 
+      {submitting ? (
+        <div className="flex items-center gap-3 rounded-lg border border-blue-500/30 bg-blue-500/5 px-4 py-3 text-xs text-blue-100">
+          <Loader2 className="h-4 w-4 shrink-0 animate-spin text-cyan-400" />
+          <div>
+            <p className="font-semibold">Ingestion in Progress</p>
+            <p className="mt-0.5 text-blue-200/80">
+              Verifying repository metadata via GitHub API and performing a
+              shallow clone into the analysis workspace...
+            </p>
+          </div>
+        </div>
+      ) : null}
+
       {error ? (
-        <StatusBanner tone="error" title="Submission Error" message={error} />
+        <StatusBanner tone="error" title="Repository Ingestion Error" message={error} />
       ) : null}
     </form>
   );
