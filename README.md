@@ -2,7 +2,7 @@
 
 CodeMRI analyses GitHub repositories and builds a unified **Software DNA** profile by combining source-code structure, dependencies, commit history, contributors, issues, technical debt, and software evolution—laying the foundation for ML-driven change-impact prediction.
 
-> **Current Milestone:** Phase 2 — Source Code Intelligence (Tree-sitter: Python, JavaScript, TypeScript, Java) & Git History Mining (Commits, Contributors, Churn, and Historical Co-Change Analysis)
+> **Current Milestone:** Phase 3 — Dependency Intelligence, Function Call Resolution, Directed Dependency Graph, Evidence-Based Architecture Recovery & Coupling Metrics
 
 ---
 
@@ -28,7 +28,7 @@ Spring Boot Backend (http://localhost:8080/api)
 
 ```text
 CodeMRI/
-├── frontend/                  # Next.js dashboard (Dashboard, Analysis, Software DNA, Change Impact, Settings)
+├── frontend/                  # Next.js dashboard (Dashboard, Analysis, Architecture Explorer, Software DNA, Change Impact, Settings)
 ├── backend/
 │   └── spring-api/            # Spring Boot REST orchestrator (controller, service, repository, entity, dto, config)
 ├── analysis-engine/           # FastAPI service + modular stubs (ingestion, parsers, repository_mining, dependencies, architecture, technical_debt, evolution, prediction)
@@ -139,22 +139,30 @@ Open [http://localhost:3000](http://localhost:3000).
 
 ---
 
-## Key Endpoints (Phase 2)
+## Key Endpoints (Phase 3)
 
 - **Spring Boot (`http://localhost:8080/api`)**
   - `GET /api/health` — Backend, PostgreSQL, and Analysis Engine health check
-  - `POST /api/repositories` — Validate GitHub URL, fetch metadata, persist `RepositoryEntity`, and trigger Phase 2 pipeline
+  - `POST /api/repositories` — Validate GitHub URL, fetch metadata, persist `RepositoryEntity`, and trigger the Phase 3 pipeline
   - `POST /api/repositories/{id}/analyze` — Re-run analysis with configurable `historyDepth` / `fullHistory`
   - `GET /api/repositories` — List registered repositories
   - `GET /api/repositories/{id}` & `GET /api/repositories/{id}/details` — Status, metadata, and module readiness
-  - `GET /api/repositories/{id}/analysis-status` — Latest analysis run status (`parserStatus`, `miningStatus`, history scope)
+  - `GET /api/repositories/{id}/analysis-status` — Latest analysis run status (`parserStatus`, `miningStatus`, `dependencyStatus`, `architectureStatus`, history scope)
   - `GET /api/repositories/{id}/summary` — Language distribution, LOC, classes, functions, imports, commits, contributors
   - `GET /api/repositories/{id}/files` & `GET /api/repositories/{id}/files/{fileId}` — Parsed source files, AST elements, imports, and exports
   - `GET /api/repositories/{id}/commits` — Mined commits, activity timeline, and frequently modified files
   - `GET /api/repositories/{id}/contributors` — Contributor activity summary
-  - `GET /api/repositories/{id}/co-changes` — Historical co-change pairs
+  - `GET /api/repositories/{id}/co-changes` — Historical co-change pairs (kept strictly separate from structural coupling)
+  - `GET /api/repositories/{id}/architecture` — Evidence-based architecture overview, classification breakdown, and circular component groups
+  - `GET /api/repositories/{id}/components` & `GET /api/repositories/{id}/components/{componentId}` — Recovered architectural components, supporting evidence, confidence, modules, files, and inter-component coupling
+  - `GET /api/repositories/{id}/dependencies` — Resolved internal, external, and unresolved import dependencies (filterable by `language` and `resolutionStatus`)
+  - `GET /api/repositories/{id}/dependencies/graph` — Directed dependency graph nodes, edges, strongly connected components, and cycle groups (filterable by `language` and `relationshipType`)
+  - `GET /api/repositories/{id}/files/{fileId}/dependencies` — File-level imports, dependents, function calls, unresolved references, and structural metrics
+  - `GET /api/repositories/{id}/function-calls` — Extracted same-file, cross-file, external, and unresolved function/method calls
+  - `GET /api/repositories/{id}/dependency-metrics` — Structural coupling, centrality, depth, and cycle metrics per file and component
+  - `GET /api/repositories/{id}/unresolved-dependencies` — Transparent reporting of unresolved imports and calls
 - **FastAPI Analysis Engine (`http://localhost:8000`)**
-  - `GET /health` — Service health & module readiness (`ingestion`, `parsers`, `repository_mining` = `READY`)
-  - `POST /analyze` — Executes repository ingestion, Tree-sitter AST parsing (`Python`, `JavaScript`, `TypeScript`, `Java`), and GitPython history mining
+  - `GET /health` — Service health & module readiness (`ingestion`, `parsers`, `repository_mining`, `dependencies`, `architecture` = `READY`)
+  - `POST /analyze` — Executes repository ingestion, Tree-sitter AST parsing (`Python`, `JavaScript`, `TypeScript`, `Java`), GitPython history mining, dependency & call resolution, directed graph construction, architecture recovery, and structural coupling metrics
 
 See [docs/api-contracts.md](docs/api-contracts.md) and [docs/architecture.md](docs/architecture.md) for full details.
