@@ -5,14 +5,14 @@ from app.main import app
 client = TestClient(app)
 
 
-def test_health_endpoint_returns_up_and_module_registry() -> None:
+def test_health_endpoint_returns_up_and_phase1_module_registry() -> None:
     response = client.get("/health")
     assert response.status_code == 200
 
     body = response.json()
     assert body["service"] == "codemri-analysis-engine"
     assert body["status"] == "UP"
-    assert body["pipelineStage"] == "foundation"
+    assert body["pipelineStage"] == "phase-1-ingestion"
 
     expected_modules = {
         "ingestion",
@@ -25,4 +25,6 @@ def test_health_endpoint_returns_up_and_module_registry() -> None:
         "prediction",
     }
     assert set(body["modules"].keys()) == expected_modules
-    assert all(state == "NOT_IMPLEMENTED" for state in body["modules"].values())
+    assert body["modules"]["ingestion"] == "READY"
+    for mod in expected_modules - {"ingestion"}:
+        assert body["modules"][mod] == "NOT_IMPLEMENTED"
