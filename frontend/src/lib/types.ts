@@ -68,6 +68,8 @@ export interface AnalysisStatusResponse {
   runStatus: string;
   parserStatus: string;
   miningStatus: string;
+  dependencyStatus?: string;
+  architectureStatus?: string;
   historyDepthRequested: number | null;
   shallowHistory: boolean;
   historyNote: string | null;
@@ -216,6 +218,243 @@ export interface CoChangeResponse {
   coChangeCount: number;
   firstSeenAt: string | null;
   lastSeenAt: string | null;
+}
+
+export interface ArchitectureComponentSummaryDto {
+  id: string;
+  componentName: string;
+  componentType: string;
+  confidence: number;
+  supportingEvidence: string[];
+  moduleCount: number;
+  fileCount: number;
+  dependsOnComponents: string[];
+  dependedOnByComponents: string[];
+  fanIn: number;
+  fanOut: number;
+  internalDependencyCount: number;
+  externalDependencyCount: number;
+  unresolvedDependencyCount: number;
+  couplingBetweenComponents: number;
+  structuralCentrality: number;
+  circular: boolean;
+}
+
+export interface ArchitectureOverviewResponse {
+  repositoryId: string;
+  analysisRunId: string | null;
+  architectureStatus: string;
+  dependencyStatus: string;
+  totalComponents: number;
+  totalModules: number;
+  totalFiles: number;
+  internalDependencyCount: number;
+  externalDependencyCount: number;
+  unresolvedDependencyCount: number;
+  totalFunctionCalls: number;
+  circularDependencyCount: number;
+  classificationCounts: Record<string, number>;
+  circularComponentGroups: string[][];
+  components: ArchitectureComponentSummaryDto[];
+}
+
+export interface ComponentFileRefDto {
+  fileId: string;
+  filePath: string;
+  moduleName: string;
+  language: string;
+}
+
+export interface ArchitectureComponentDetailResponse {
+  repositoryId: string;
+  analysisRunId: string;
+  id: string;
+  componentName: string;
+  componentType: string;
+  confidence: number;
+  supportingEvidence: string[];
+  modules: Array<{
+    moduleName: string;
+    files: ComponentFileRefDto[];
+  }>;
+  files: ComponentFileRefDto[];
+  dependsOnComponents: string[];
+  dependedOnByComponents: string[];
+  fanIn: number;
+  fanOut: number;
+  internalDependencyCount: number;
+  externalDependencyCount: number;
+  unresolvedDependencyCount: number;
+  couplingBetweenComponents: number;
+  structuralCentrality: number;
+  circular: boolean;
+}
+
+export interface DependencyEdgeDto {
+  id: string;
+  sourceFileId: string;
+  sourceFilePath: string;
+  targetFileId: string | null;
+  targetIdentifier: string;
+  importedSymbol: string;
+  rawStatement: string | null;
+  language: string;
+  dependencyType: string;
+  resolutionStatus: "INTERNAL" | "EXTERNAL" | "UNRESOLVED" | string;
+  confidence: number;
+  evidence: string | null;
+  lineNumber: number;
+}
+
+export interface DependencyListResponse {
+  repositoryId: string;
+  analysisRunId: string | null;
+  totalCount: number;
+  internalCount: number;
+  externalCount: number;
+  unresolvedCount: number;
+  edges: DependencyEdgeDto[];
+}
+
+export interface GraphNodeDto {
+  id: string;
+  fileId: string | null;
+  label: string;
+  nodeType: "FILE" | "EXTERNAL_PACKAGE" | string;
+  language: string | null;
+  componentName: string | null;
+  inDegree: number;
+  outDegree: number;
+  fanIn: number;
+  fanOut: number;
+  isCircular: boolean;
+}
+
+export interface GraphEdgeDto {
+  id: string;
+  source: string;
+  target: string;
+  relationshipType: "IMPORT" | "FUNCTION_CALL" | string;
+  resolutionStatus: string;
+  language: string | null;
+  label: string;
+  confidence: number;
+}
+
+export interface DependencyGraphResponse {
+  repositoryId: string;
+  analysisRunId: string | null;
+  nodes: GraphNodeDto[];
+  edges: GraphEdgeDto[];
+  stronglyConnectedComponents: string[][];
+  circularDependencyGroups: string[][];
+}
+
+export interface FunctionCallDto {
+  id: string;
+  callerFileId: string;
+  callerFilePath: string;
+  callerFunction: string;
+  calleeFileId: string | null;
+  calleeFilePath: string | null;
+  calleeFunction: string;
+  callType: string;
+  resolutionStatus: string;
+  confidence: number;
+  evidence: string | null;
+  lineNumber: number;
+  callCount: number;
+}
+
+export interface UnresolvedDependencyItemDto {
+  id: string;
+  sourceFileId: string;
+  sourceFilePath: string;
+  sourceModule: string;
+  importedSymbol: string;
+  rawStatement: string | null;
+  language: string;
+  dependencyType: string;
+  reason: string | null;
+  lineNumber: number;
+}
+
+export interface UnresolvedCallItemDto {
+  id: string;
+  callerFileId: string;
+  callerFilePath: string;
+  callerFunction: string;
+  calleeExpression: string;
+  callType: string;
+  reason: string | null;
+  lineNumber: number;
+}
+
+export interface DependencyMetricItemDto {
+  id: string;
+  sourceFileId: string;
+  filePath: string;
+  language: string;
+  inDegree: number;
+  outDegree: number;
+  fanIn: number;
+  fanOut: number;
+  internalDependencyCount: number;
+  externalDependencyCount: number;
+  unresolvedDependencyCount: number;
+  dependencyDepth: number;
+  dependencyConcentration: number;
+  structuralCentrality: number;
+  sccId: number;
+  circular: boolean;
+}
+
+export interface FileDependencyDetailsResponse {
+  repositoryId: string;
+  analysisRunId: string;
+  fileId: string;
+  filePath: string;
+  language: string;
+  componentName: string | null;
+  moduleName: string | null;
+  outgoingDependencies: DependencyEdgeDto[];
+  incomingDependencies: DependencyEdgeDto[];
+  outgoingFunctionCalls: FunctionCallDto[];
+  incomingFunctionCalls: FunctionCallDto[];
+  unresolvedDependencies: UnresolvedDependencyItemDto[];
+  unresolvedCalls: UnresolvedCallItemDto[];
+  metrics: DependencyMetricItemDto | null;
+}
+
+export interface FunctionCallsResponse {
+  repositoryId: string;
+  analysisRunId: string | null;
+  totalResolvedOrExternal: number;
+  totalUnresolved: number;
+  resolvedSameFileCount: number;
+  resolvedCrossFileCount: number;
+  externalCount: number;
+  calls: FunctionCallDto[];
+  unresolvedCalls: UnresolvedCallItemDto[];
+}
+
+export interface DependencyMetricsResponse {
+  repositoryId: string;
+  analysisRunId: string | null;
+  circularFileCount: number;
+  sccCount: number;
+  circularDependencyGroups: string[][];
+  fileMetrics: DependencyMetricItemDto[];
+  componentMetrics: ArchitectureComponentSummaryDto[];
+}
+
+export interface UnresolvedDependenciesResponse {
+  repositoryId: string;
+  analysisRunId: string | null;
+  unresolvedImportCount: number;
+  unresolvedCallCount: number;
+  unresolvedDependencies: UnresolvedDependencyItemDto[];
+  unresolvedCalls: UnresolvedCallItemDto[];
 }
 
 export interface ApiErrorResponse {

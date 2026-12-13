@@ -8,6 +8,7 @@ import {
   Dna,
   GitBranch,
   LayoutDashboard,
+  Network,
   ScanSearch,
   Settings,
   X,
@@ -16,6 +17,7 @@ import {
 const NAV_ITEMS = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
   { href: "/analysis", label: "Repository Analysis", icon: ScanSearch },
+  { href: "/architecture", label: "Architecture", icon: Network },
   { href: "/dna", label: "Software DNA", icon: Dna },
   { href: "/impact", label: "Change Impact", icon: GitBranch },
   { href: "/settings", label: "Settings", icon: Settings },
@@ -42,7 +44,7 @@ export function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
                 CodeMRI
               </span>
               <span className="block font-mono text-[10px] text-[#667389]">
-                PHASE 0 FOUNDATION
+                SOFTWARE INTELLIGENCE
               </span>
             </div>
           </Link>
