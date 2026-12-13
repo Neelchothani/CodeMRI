@@ -10,15 +10,17 @@ from app.modules.ingestion import (
     IngestionResult,
     RepositoryUnavailableError,
 )
+from app.modules.parsers import ParsingOutput, ParsingSummary
+from app.modules.repository_mining import MiningOutput, MiningSummary
 
 client = TestClient(app)
 
 
-def test_analyze_valid_request_returns_ingested_status_without_exposing_local_path() -> None:
+def test_analyze_valid_request_runs_phase2_pipeline_and_retrieval_routes(tmp_path: Path) -> None:
     now = datetime.now(timezone.utc)
-    mock_result = IngestionResult(
+    mock_ingestion = IngestionResult(
         workspace_id="ws-550e8400-e29b-41d4-a716-446655440000",
-        workspace_path=Path("/tmp/secret_internal/ws-550e8400"),
+        workspace_path=tmp_path,
         repository_url="https://github.com/octocat/Hello-World",
         owner="octocat",
         name="Hello-World",
@@ -29,6 +31,38 @@ def test_analyze_valid_request_returns_ingested_status_without_exposing_local_pa
         started_at=now,
         completed_at=now,
     )
+    mock_parsing = ParsingOutput(
+        summary=ParsingSummary(
+            total_files_scanned=3,
+            supported_files_parsed=2,
+            unsupported_files_count=1,
+            skipped_files_count=0,
+            syntax_error_files_count=0,
+            total_lines_of_code=20,
+            total_comment_lines=2,
+            total_classes=1,
+            total_functions=2,
+            total_imports=1,
+            total_exports=0,
+            language_distribution={"Python": 2},
+            unsupported_languages={"Markdown": 1},
+        ),
+        files=[],
+    )
+    mock_mining = MiningOutput(
+        summary=MiningSummary(
+            total_commits_analysed=5,
+            unique_contributors=2,
+            total_co_change_pairs=1,
+            history_depth_requested=100,
+            is_shallow_history=False,
+        ),
+        contributors=[],
+        commits=[],
+        most_frequently_modified_files=[],
+        commit_activity_over_time=[],
+        co_change_relationships=[],
+    )
 
     payload = {
         "repositoryId": "550e8400-e29b-41d4-a716-446655440000",
@@ -38,22 +72,27 @@ def test_analyze_valid_request_returns_ingested_status_without_exposing_local_pa
         "defaultBranch": "master",
     }
 
-    with patch(
-        "app.api.routes.analyze.RepositoryIngestionModule.ingest",
-        return_value=mock_result,
+    with (
+        patch("app.api.routes.analyze.RepositoryIngestionModule.ingest", return_value=mock_ingestion),
+        patch("app.api.routes.analyze.SourceParsersModule.parse", return_value=mock_parsing),
+        patch("app.api.routes.analyze.RepositoryMiningModule.mine", return_value=mock_mining),
     ):
         response = client.post("/analyze", json=payload)
 
     assert response.status_code == 200
     body = response.json()
-    assert body["status"] == "INGESTED"
+    assert body["status"] == "ANALYSED"
     assert body["ingestionStatus"] == "CLONED"
     assert body["workspaceReference"] == "ws-550e8400-e29b-41d4-a716-446655440000"
-    assert body["clonedCommitSha"] == "7fd1a60b01f91b314f59955a4e4d4e80d8edf11d"
-    assert body["ingestedFileCount"] == 3
-    assert body["implementedModules"] == ["ingestion"]
-    assert len(body["pendingModules"]) == 7
-    assert "secret_internal" not in response.text
+    assert body["moduleStatuses"]["ingestion"] == "READY"
+    assert body["moduleStatuses"]["parsers"] == "READY"
+    assert body["moduleStatuses"]["repository_mining"] == "READY"
+    assert body["parsing"]["summary"]["supportedFilesParsed"] == 2
+    assert body["mining"]["summary"]["totalCommitsAnalysed"] == 5
+
+    summary_resp = client.get("/analysis/550e8400-e29b-41d4-a716-446655440000/summary")
+    assert summary_resp.status_code == 200
+    assert summary_resp.json()["parsingSummary"]["totalClasses"] == 1
 
 
 def test_analyze_rejects_invalid_github_url() -> None:

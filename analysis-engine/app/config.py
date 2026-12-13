@@ -9,8 +9,8 @@ class Settings(BaseSettings):
 
     app_name: str = "CodeMRI Analysis Engine"
     service_id: str = "codemri-analysis-engine"
-    version: str = "0.2.0"
-    pipeline_stage: str = "phase-1-ingestion"
+    version: str = "0.3.0"
+    pipeline_stage: str = "phase-2-intelligence"
 
     host: str = "0.0.0.0"
     port: int = 8000
@@ -19,8 +19,19 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:8080"
 
     workspace_dir: str = ""
-    clone_timeout_seconds: int = 60
+    clone_timeout_seconds: int = 90
     max_repo_size_mb: int = 500
+
+    # Phase 2 parser limits
+    max_parse_file_bytes: int = 1_048_576
+    max_parsed_files: int = 5000
+    parse_timeout_seconds: int = 60
+
+    # Phase 2 git history mining limits
+    default_history_depth: int = 100
+    max_history_depth: int = 1000
+    history_fetch_timeout_seconds: int = 60
+    max_files_per_commit_cochange: int = 50
 
     model_config = SettingsConfigDict(
         env_prefix="ANALYSIS_ENGINE_",
