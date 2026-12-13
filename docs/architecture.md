@@ -53,8 +53,8 @@ CodeMRI is an Intelligent Software Evolution and Change-Impact Analysis System d
 
 ## Phase Roadmap
 
-- **Phase 0 (Current)**: Monorepo foundation, service scaffolding, health checks, database wiring, and dashboard shell.
-- **Phase 1**: GitHub repository cloning (`ingestion`), Tree-sitter AST parsing (`parsers`), and repository mining (`repository_mining`).
-- **Phase 2**: Dependency graph extraction (`dependencies`), architecture clustering (`architecture`), and interactive Cytoscape.js/D3.js views.
-- **Phase 3**: Technical debt & evolution modeling (`technical_debt`, `evolution`).
+- **Phase 0**: Monorepo foundation, service scaffolding, health checks, database wiring, and dashboard shell.
+- **Phase 1 (Current)**: Real GitHub repository URL validation, GitHub REST API metadata retrieval, and controlled GitPython shallow-clone ingestion (`ingestion` module).
+- **Phase 2**: Tree-sitter AST parsing (`parsers`), repository mining (`repository_mining`), dependency graph extraction (`dependencies`), and architecture recovery (`architecture`).
+- **Phase 3**: Technical debt & evolution modeling (`technical_debt`, `evolution`) with interactive Cytoscape.js/D3.js views.
 - **Phase 4**: ML-driven change-impact prediction (`prediction`).
